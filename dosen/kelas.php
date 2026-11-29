@@ -137,16 +137,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kelas) {
 
             flash('Materi berhasil diperbarui.');
         }
-    }elseif ($aksi === 'delmateri') {
-        $id_m = (int) ($_POST['i'] ?? 0);
-        $lama = glob($dir . '/m_' . $id_m . '.*');
-        for ($k = 0; $k < count($lama); $k++) {
-            if (is_file($lama[$k])) {
-                unlink($lama[$k]);
+    } elseif ($aksi === 'delmateri') {
+        $id_m  = (int) ($_POST['i'] ?? 0);
+        $cek_m = q("SELECT id FROM lms_dosen.materi WHERE id=? AND kelas_id=? AND dosen_id=?", [$id_m, $id_kelas, $id_dosen])->fetch();
+        if ($cek_m) {
+            $lama = glob($dir . '/m_' . $id_m . '.*');
+            if ($lama) {
+                for ($k = 0; $k < count($lama); $k++) {
+                    if (is_file($lama[$k])) {
+                        unlink($lama[$k]);
+                    }
+                }
             }
+            q("DELETE FROM lms_dosen.materi WHERE id=? AND dosen_id=?", [$id_m, $id_dosen]);
+            flash('Materi dihapus.');
+        } else {
+            flash('Materi tidak ditemukan.');
         }
-        q("DELETE FROM lms_dosen.materi WHERE id=? AND dosen_id=?", [$id_m, $id_dosen]);
-        flash('Materi dihapus.');
     } elseif ($aksi === 'addtugas') {
         $judul = trim($_POST['judul'] ?? '');
         $desc  = trim($_POST['desc'] ?? '');

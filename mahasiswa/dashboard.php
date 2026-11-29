@@ -46,7 +46,7 @@ foreach ($rows as $r) {
     $badge = $r['sdh']
         ? '<span class="tag ex">Terkumpul</span>'
         : '<span class="tm">' . date('H:i', strtotime($r['dl'])) . '</span>';
-    echo '<a class="dl-item" href="' . BASE . '/mahasiswa/tugas.php#t' . $r['id'] . '">';
+    echo '<a class="dl-item" href="' . BASE . '/mahasiswa/detail_tugas.php?id=' . (int) $r['id'] . '">';
     echo '<span class="ic red">&#9635;</span>';
     echo '<span class="tt">' . e($r['judul']) . '<small>Batas Pengumpulan- ' . e($r['kelas']) . ' (' . e($r['ta']) . ')</small></span>';
     echo $badge . ' &rsaquo;</a>';

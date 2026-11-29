@@ -76,6 +76,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                   [$no_id, $nama, $email, $fak_id, $prd_id, $id]);
             }
             flash('Akun berhasil diperbarui.');
+        } elseif ($aksi === 'del') {
+            $id = (int) ($_POST['i'] ?? 0);
+            if ($id <= 0) {
+                throw new Exception('ID akun tidak valid.');
+            }
+            q("DELETE FROM {$tabel} WHERE id=?", [$id]);
+            flash('Akun berhasil dihapus.');
         }
     } catch (Exception $ex) {
         flash($ex->getMessage());
@@ -188,7 +195,7 @@ top($judul_hal, 'admin/akun.php?t=' . $jenis);
             $gen_val  = $r['jk'] ?? ($r['gender'] ?? '-');
             $link_ed  = 'akun.php?t=' . $jenis . '&edit=' . (int) $r['id'];
             ?>
-            <tr
+            <tr class="row"
                 data-pk="<?php echo (int) $r['id']; ?>"
                 data-id="<?php echo e($r[$kolom_id] ?? ''); ?>"
                 data-ini="<?php echo e($inisial); ?>"

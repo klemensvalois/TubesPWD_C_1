@@ -490,11 +490,11 @@
 
             if (kunci === "err" && isi !== "") {
                 kotakPesanLogin.className = "flash bad";
-                kotakPesanLogin.innerHTML = isi;
+                kotakPesanLogin.textContent = isi;
             } else if (kunci === "msg" && isi !== "") {
                 kotakPesanLogin.className = "flash ok";
-                kotakPesanLogin.innerHTML = isi;
-            }
+                kotakPesanLogin.textContent = isi;
+            }   
         }
     }
 // --- Filter Dropdown Prodi Berdasarkan Fakultas ---
@@ -580,11 +580,9 @@
     }
 
     // Aktifkan untuk halaman registrasi & halaman kelola akun admin (Dosen & Mahasiswa)
-    hubungkanFakultasProdi("reg_fak", "reg_prodi");
-    hubungkanFakultasProdi("akun_fak", "akun_prodi");
-    hubungkanFakultasProdi("reg_fak", "reg_prodi");
-    hubungkanFakultasProdi("akun_fak", "akun_prodi");
-    hubungkanFakultasProdi("kls_fak", "kls_prodi");
+hubungkanFakultasProdi("reg_fak", "reg_prodi");
+hubungkanFakultasProdi("akun_fak", "akun_prodi");
+hubungkanFakultasProdi("kls_fak", "kls_prodi");
 
 
 

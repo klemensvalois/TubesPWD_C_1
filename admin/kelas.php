@@ -276,9 +276,10 @@ for ($i = 0; $i < $n_kelas; $i++) {
                   WHERE km.kelas_id=?", [$k['id']])->fetchAll();
     $n_peserta = count($peserta);
     ?>
-    <div class="box">
-        
-        <b><?php if (!empty($k['nama_fak']) || !empty($k['nama_prodi'])) { ?>
+   <div class="box">
+        <b><?php echo e($k['kode'] . ' - ' . $k['nama']); ?></b>
+        <small>(<?php echo e($k['tahun_ajaran']); ?> &middot; Dosen: <?php echo e($k['dosen'] ?? '-'); ?>)</small>
+        <?php if (!empty($k['nama_fak']) || !empty($k['nama_prodi'])) { ?>
             <div style="font-size:12px;color:#64748b;margin-top:4px;">
                 <?php echo e($k['nama_fak'] ?? '-'); ?> &middot; <?php echo e($k['nama_prodi'] ?? '-'); ?>
             </div>
