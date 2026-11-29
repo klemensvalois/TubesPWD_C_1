@@ -141,5 +141,11 @@ CREATE TABLE pengumpulan (
     UNIQUE (tugas_id, mhs_id)
 );
 
-
+CREATE TABLE IF NOT EXISTS lms_mahasiswa.materi_selesai (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    materi_id INT NOT NULL,
+    mhs_id INT NOT NULL,
+    waktu DATETIME NOT NULL,
+    UNIQUE KEY uq_materi_mhs (materi_id, mhs_id)
+);
 

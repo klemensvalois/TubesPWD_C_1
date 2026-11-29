@@ -675,6 +675,50 @@
             };
         })(semuaDrop[d]);
     }   
+
+
+    // --- Buka-tutup section Week di halaman Kelas Mahasiswa ---
+    document.addEventListener("click", function (e) {
+        var target = e.target;
+        while (target && target !== document) {
+            if (target.className && target.className.indexOf("week-head") > -1) {
+                var sec = target.parentNode;
+                var panah = target.getElementsByTagName("span")[0];
+                if (sec.className.indexOf("collapsed") > -1) {
+                    sec.className = "week-sec";
+                    if (panah) panah.innerHTML = "&#9662;";
+                } else {
+                    sec.className = "week-sec collapsed";
+                    if (panah) panah.innerHTML = "&#9656;";
+                }
+                break;
+            }
+            target = target.parentNode;
+        }
+    });
+
+ // --- Ubah tombol materi langsung jadi hijau Done saat judul diklik ---
+    document.addEventListener("click", function (e) {
+        var el = e.target;
+        while (el && el !== document) {
+            if (el.className && el.className.indexOf("js-buka-materi") > -1) {
+                var card = el.parentNode;
+                while (card && (!card.className || card.className.indexOf("act-card") === -1)) {
+                    card = card.parentNode;
+                }
+                if (card) {
+                    var tombol = card.getElementsByTagName("a");
+                    for (var i = 0; i < tombol.length; i++) {
+                        if (tombol[i].className && tombol[i].className.indexOf("badge-todo") > -1) {
+                            tombol[i].className = "badge-done";
+                            tombol[i].innerHTML = "&#10003; Done";
+                        }
+                    }
+                }
+                break;
+            }
+            el = el.parentNode;
+        }
+    });
 })();
 
-    

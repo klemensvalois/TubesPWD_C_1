@@ -79,7 +79,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kelas) {
             }
             flash('Materi ditambahkan ke Week ' . $week . '.');
         }
-    } elseif ($aksi === 'delmateri') {
+    } elseif ($aksi === 'updmateri') {
+        $id_m  = (int) ($_POST['i'] ?? 0);
+        $judul = trim($_POST['judul'] ?? '');
+        $isi   = trim($_POST['isi'] ?? '');
+
+        $cek_m = q("SELECT id FROM lms_dosen.materi WHERE id=? AND kelas_id=? AND dosen_id=?", [$id_m, $id_kelas, $id_dosen])->fetch();
+        if (!$cek_m || $judul === '') {
+            flash('Data materi atau judul tidak valid.');
+        } else {
+            $ext      = '';
+            $err_file = isset($_FILES['berkas']['error']) ? (int) $_FILES['berkas']['error'] : UPLOAD_ERR_NO_FILE;
+            $ada_file = ($err_file !== UPLOAD_ERR_NO_FILE && !empty($_FILES['berkas']['name']));
+
+            if ($ada_file) {
+                if ($err_file !== UPLOAD_ERR_OK) {
+                    flash('Gagal mengunggah file baru. Pastikan ukuran tidak melebihi batas upload server.');
+                    go('dosen/kelas.php?id=' . $id_kelas);
+                }
+                if ((int) $_FILES['berkas']['size'] > 20 * 1024 * 1024) {
+                    flash('Ukuran file maksimal 20 MB.');
+                    go('dosen/kelas.php?id=' . $id_kelas);
+                }
+                $ext   = strtolower(pathinfo($_FILES['berkas']['name'], PATHINFO_EXTENSION));
+                $boleh = [
+                    'pdf', 'doc', 'docx', 'odt', 'rtf', 'txt', 'md',
+                    'ppt', 'pptx', 'odp', 'xls', 'xlsx', 'ods', 'csv', 'json', 'xml', 'sql',
+                    'jpg', 'jpeg', 'png', 'gif', 'webp', 'drawio',
+                    'mp4', 'webm', 'mkv', 'mp3', 'wav', 'm4a',
+                    'zip', 'rar', '7z', 'tar', 'gz',
+                    'c', 'cpp', 'h', 'py', 'java', 'css', 'pkt', 'psd', 'ai', 'fig'
+                ];
+                if ($ext === '' || !in_array($ext, $boleh, true)) {
+                    flash('Format file .' . $ext . ' tidak diizinkan demi keamanan. Kompres file kode web (.php/.html/.js) ke .zip.');
+                    go('dosen/kelas.php?id=' . $id_kelas);
+                }
+            }
+
+            q("UPDATE lms_dosen.materi SET judul=?, isi=? WHERE id=? AND kelas_id=? AND dosen_id=?",
+              [$judul, $isi, $id_m, $id_kelas, $id_dosen]);
+
+            if ($ada_file) {
+                // Hapus file lampiran lama (misal m_3.pdf) sebelum menyimpan file baru (misal m_3.jpg)
+                $lama = glob($dir . '/m_' . $id_m . '.*');
+                if ($lama) {
+                    for ($k = 0; $k < count($lama); $k++) {
+                        if (is_file($lama[$k])) {
+                            unlink($lama[$k]);
+                        }
+                    }
+                }
+                if (!is_dir($dir)) {
+                    mkdir($dir, 0777, true);
+                }
+                move_uploaded_file($_FILES['berkas']['tmp_name'], $dir . '/m_' . $id_m . '.' . $ext);
+            }
+
+            flash('Materi berhasil diperbarui.');
+        }
+    }elseif ($aksi === 'delmateri') {
         $id_m = (int) ($_POST['i'] ?? 0);
         $lama = glob($dir . '/m_' . $id_m . '.*');
         for ($k = 0; $k < count($lama); $k++) {

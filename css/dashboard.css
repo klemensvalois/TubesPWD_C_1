@@ -196,3 +196,286 @@
 .cal tr:nth-child(even) td {
     background: none;
 }
+
+a.recent-link {
+    display: block;
+    text-decoration: none;
+    color: #ffffff;
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    overflow: hidden;
+}
+
+a.recent-link:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+a.recent-link .recent-info strong {
+    display: block;
+    color: #ffffff;
+    font-size: 13px;
+}
+
+a.recent-link .recent-info small {
+    display: block;
+    color: #cbd5e1;
+    font-size: 11px;
+}
+.panel a.it {
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    border-radius: 8px;
+}
+
+.panel a.it:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* ===== Course View & Activity Cards ===== */
+.course-header-box {
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 18px 22px;
+    margin-bottom: 16px;
+}
+
+.course-bc {
+    font-size: 12px;
+    color: #6b7280;
+    margin: 0 0 8px 0;
+}
+
+.course-bc a {
+    color: #2563eb;
+    text-decoration: none;
+}
+
+.course-bc a:hover {
+    text-decoration: underline;
+}
+
+.week-sec {
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    overflow: hidden;
+}
+
+.week-head {
+    padding: 14px 20px;
+    cursor: pointer;
+    user-select: none;
+    border-bottom: 1px solid #f1f5f9;
+    overflow: hidden;
+}
+
+.week-head:hover {
+    background-color: #f8fafc;
+}
+
+.week-chevron {
+    float: left;
+    width: 24px;
+    height: 24px;
+    line-height: 24px;
+    text-align: center;
+    border-radius: 50%;
+    background-color: #f1f5f9;
+    color: #334155;
+    font-size: 13px;
+    margin-right: 10px;
+}
+
+.week-head h2 {
+    float: left;
+    margin: 0;
+    font-size: 18px;
+    line-height: 24px;
+    color: #1e293b;
+}
+
+.week-sec.collapsed .week-head {
+    border-bottom: none;
+}
+
+.week-sec.collapsed .week-body {
+    display: none;
+}
+
+.week-body {
+    padding: 14px 20px;
+}
+
+.week-empty {
+    margin: 4px 0;
+    font-size: 13px;
+}
+
+/* Kartu Aktivitas (Materi / Tugas) */
+.act-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    background-color: #ffffff;
+}
+
+.act-card:last-child {
+    margin-bottom: 0;
+}
+
+.act-top {
+    overflow: hidden;
+}
+
+.act-left {
+    float: left;
+    max-width: 75%;
+}
+
+.act-right {
+    float: right;
+}
+
+.act-icon {
+    float: left;
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
+    text-align: center;
+    border-radius: 6px;
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: bold;
+    margin-right: 12px;
+}
+
+.act-icon-materi {
+    background-color: #2563eb;
+}
+
+.act-icon-tugas {
+    background-color: #ec4899;
+}
+
+.act-title-wrap {
+    float: left;
+    line-height: 36px;
+}
+
+a.act-title {
+    color: #1d4ed8;
+    font-size: 14px;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+a.act-title:hover {
+    text-decoration: underline;
+}
+
+.act-title-text {
+    color: #1e293b;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+/* Badge kanan: Done hijau & Kerjakan */
+a.badge-done,
+span.badge-done {
+    display: inline-block;
+    background-color: #198754;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 5px 12px;
+    border-radius: 5px;
+    text-decoration: none;
+    margin-top: 4px;
+}
+
+a.badge-done:hover {
+    background-color: #157347;
+}
+
+a.badge-todo,
+span.badge-todo {
+    display: inline-block;
+    background-color: #ffffff;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    font-size: 12px;
+    padding: 4px 11px;
+    border-radius: 5px;
+    text-decoration: none;
+    margin-top: 4px;
+}
+
+a.badge-todo:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+/* Kotak info deadline & deskripsi */
+.act-meta {
+    margin-top: 12px;
+    padding: 10px 14px;
+    background-color: #f8fafc;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #334155;
+    clear: both;
+}
+
+.act-meta-desc {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid #e2e8f0;
+    color: #475569;
+}
+
+.act-desc {
+    margin-top: 10px;
+    padding-left: 48px;
+    font-size: 13px;
+    color: #475569;
+    clear: both;
+}
+
+/* ===== Halaman Detail Tugas & Submission Status ===== */
+.assign-head {
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.assign-head-info {
+    float: left;
+    margin-right: 12px;
+}
+
+.assign-head-info h1 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 36px;
+}
+
+.status-tbl th {
+    width: 210px;
+    background-color: #f8fafc;
+    text-align: left;
+}
+
+.status-tbl td.st-ok {
+    background-color: #dcfce7;
+    color: #166534;
+    font-weight: bold;
+}
+
+.status-tbl td.st-none {
+    background-color: #f1f5f9;
+    color: #475569;
+}

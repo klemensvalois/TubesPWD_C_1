@@ -1,27 +1,27 @@
 <?php
 require 'config.php';
 if (empty($_SESSION['u'])) {
-    go('index.php');
+    go('index.xhtml');
 }
 require 'includes/layout.php';
 
 $u   = $_SESSION['u'];
-$id  = $u['id'];
+$id  = (int) $u['id'];
 $h   = (int) date('G');
 $sal = $h < 11 ? 'Pagi' : ($h < 15 ? 'Siang' : ($h < 18 ? 'Sore' : 'Malam'));
 
 if ($u['role'] === 'admin') {
     top('Dashboard', 'dashboard.php');
-    echo '<div class="stats" style="grid-template-columns:repeat(3,1fr)">';
+    echo '<div class="stats" style="grid-template-columns:repeat(3,1fr);">';
     foreach (['Mahasiswa' => 'lms_mahasiswa.mahasiswa', 'Dosen' => 'lms_dosen.dosen', 'Kelas aktif' => 'lms_admin.kelas'] as $n => $t) {
         echo '<div class="stat">' . $n . '<b>' . q("SELECT COUNT(*) c FROM $t")->fetch()['c'] . '</b></div>';
     }
     echo '</div>';
 
     echo '<h2>Mahasiswa terbaru</h2>';
-    $r = q("SELECT nama,npm,email FROM lms_mahasiswa.mahasiswa ORDER BY id DESC LIMIT 5")->fetchAll();
+    $r = q("SELECT nama, npm, email FROM lms_mahasiswa.mahasiswa ORDER BY id DESC LIMIT 5")->fetchAll();
     if (!$r) {
-        echo '<div class="empty"><svg width="200" height="120" viewBox="0 0 200 120"><ellipse cx="100" cy="85" rx="55" ry="28" fill="#ddd"/><circle cx="62" cy="70" r="18" fill="#ccc"/><path d="M20 100h160" stroke="#333"/><text x="150" y="30" font-size="16">Z</text><text x="168" y="14" font-size="12">z</text></svg><h3>Belum ada mahasiswa saat ini</h3><p>Mahasiswa akan muncul di sini setelah mereka mendaftar di kampus Anda.</p></div>';
+        echo '<div class="empty"><svg width="200" height="120" viewBox="0 0 200 120"><ellipse cx="100" cy="85" rx="55" ry="28" fill="#ddd" /><circle cx="62" cy="70" r="18" fill="#ccc" /><path d="M20 100h160" stroke="#333" /><text x="150" y="30" font-size="16">Z</text><text x="168" y="14" font-size="12">z</text></svg><h3>Belum ada mahasiswa saat ini</h3><p>Mahasiswa akan muncul di sini setelah mereka mendaftar di kampus Anda.</p></div>';
     } else {
         echo '<table><tr><th>Nama</th><th>NPM</th><th>Email</th></tr>';
         foreach ($r as $x) {
@@ -38,9 +38,9 @@ if ($u['role'] === 'admin') {
 top('Home', 'dashboard.php', false);
 
 if ($u['role'] === 'mahasiswa') {
-    $ks = q("SELECT k.*,d.nama dosen FROM lms_admin.kelas k JOIN lms_admin.kelas_mhs km ON km.kelas_id=k.id AND km.mhs_id=? LEFT JOIN lms_dosen.dosen d ON d.id=k.dosen_id", [$id])->fetchAll();
+    $ks = q("SELECT k.*, d.nama dosen FROM lms_admin.kelas k JOIN lms_admin.kelas_mhs km ON km.kelas_id=k.id AND km.mhs_id=? LEFT JOIN lms_dosen.dosen d ON d.id=k.dosen_id", [$id])->fetchAll();
 } else {
-    $ks = q("SELECT k.*,d.nama dosen FROM lms_admin.kelas k LEFT JOIN lms_dosen.dosen d ON d.id=k.dosen_id WHERE k.dosen_id=?", [$id])->fetchAll();
+    $ks = q("SELECT k.*, d.nama dosen FROM lms_admin.kelas k LEFT JOIN lms_dosen.dosen d ON d.id=k.dosen_id WHERE k.dosen_id=?", [$id])->fetchAll();
 }
 
 $first = explode(' ', $u['nama'])[0];

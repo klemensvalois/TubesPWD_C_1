@@ -159,22 +159,22 @@ function auth_bottom()
 function panel($id, $role)
 {
     if ($role === 'mahasiswa') {
-        $tugas = q("SELECT t.judul, k.nama AS kelas, " . DL . " AS dl
+        $tugas = q("SELECT t.id, t.kelas_id, t.judul, k.nama AS kelas, " . DL . " AS dl
                     FROM lms_dosen.tugas t
                     JOIN lms_admin.kelas k ON k.id = t.kelas_id
                     JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ?
                     ORDER BY t.id DESC LIMIT 6", [$id, $id])->fetchAll();
-        $materi = q("SELECT m.judul, k.nama AS kelas, m.dibuat
+        $materi = q("SELECT m.id, m.kelas_id, m.judul, k.nama AS kelas, m.dibuat
                      FROM lms_dosen.materi m
                      JOIN lms_admin.kelas k ON k.id = m.kelas_id
                      JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ?
                      ORDER BY m.id DESC LIMIT 4", [$id])->fetchAll();
     } else {
-        $tugas = q("SELECT t.judul, k.nama AS kelas, t.deadline AS dl
+        $tugas = q("SELECT t.id, t.kelas_id, t.judul, k.nama AS kelas, t.deadline AS dl
                     FROM lms_dosen.tugas t
                     JOIN lms_admin.kelas k ON k.id = t.kelas_id
                     WHERE t.dosen_id = ? ORDER BY t.id DESC LIMIT 6", [$id])->fetchAll();
-        $materi = q("SELECT m.judul, k.nama AS kelas, m.dibuat
+        $materi = q("SELECT m.id, m.kelas_id, m.judul, k.nama AS kelas, m.dibuat
                      FROM lms_dosen.materi m
                      JOIN lms_admin.kelas k ON k.id = m.kelas_id
                      WHERE m.dosen_id = ? ORDER BY m.id DESC LIMIT 4", [$id])->fetchAll();
@@ -183,15 +183,21 @@ function panel($id, $role)
     echo '<aside class="panel"><h2>Baru baru ini di akses</h2>';
     $n_t = count($tugas);
     for ($i = 0; $i < $n_t; $i++) {
-        $x = $tugas[$i];
-        echo '<div class="it"><span class="ic red">&#9635;</span><div>' . e($x['judul'])
-           . '<small>' . e(date('D, j M, H:i', strtotime($x['dl']))) . '</small></div></div>';
+        $x    = $tugas[$i];
+        $href = ($role === 'dosen')
+              ? (BASE . '/dosen/nilai.php?t=' . (int) $x['id'])
+              : (BASE . '/mahasiswa/detail_tugas.php?id=' . (int) $x['id']);
+        echo '<a class="it" href="' . $href . '"><span class="ic red">&#9635;</span><div>' . e($x['judul'])
+           . '<small>' . e(date('D, j M, H:i', strtotime($x['dl']))) . '</small></div></a>';
     }
     $n_m = count($materi);
     for ($i = 0; $i < $n_m; $i++) {
-        $x = $materi[$i];
-        echo '<div class="it"><span class="ic blue">&#9780;</span><div>' . e($x['judul'])
-           . '<small>' . e($x['kelas']) . ' &middot; ' . e(date('j M', strtotime($x['dibuat']))) . '</small></div></div>';
+        $x    = $materi[$i];
+        $href = ($role === 'dosen')
+              ? (BASE . '/dosen/kelas.php?id=' . (int) $x['kelas_id'])
+              : (BASE . '/mahasiswa/kelas.php?id=' . (int) $x['kelas_id']);
+        echo '<a class="it" href="' . $href . '"><span class="ic blue">&#9780;</span><div>' . e($x['judul'])
+           . '<small>' . e($x['kelas']) . ' &middot; ' . e(date('j M', strtotime($x['dibuat']))) . '</small></div></a>';
     }
     if (!$tugas && !$materi) {
         echo '<div class="it">Belum ada aktivitas.</div>';

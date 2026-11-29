@@ -83,21 +83,20 @@ function need($role)
 // Input tersembunyi berisi token; tempelkan di setiap form POST.
 function csrf()
 {
-    if (empty($_SESSION['t'])) {
-        $_SESSION['t'] = bin2hex(random_bytes(16));
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(16));
     }
-    return '<input type="hidden" name="t" value="' . $_SESSION['t'] . '" />';
+    return '<input type="hidden" name="csrf_token" value="' . $_SESSION['csrf_token'] . '" />';
 }
 
 // Periksa token pada setiap request POST.
 function chk()
 {
-    if (!hash_equals($_SESSION['t'] ?? '', $_POST['t'] ?? '')) {
+    if (!hash_equals($_SESSION['csrf_token'] ?? '', $_POST['csrf_token'] ?? '')) {
         http_response_code(400);
         exit('Token CSRF tidak valid. Muat ulang halaman.');
     }
 }
-
 /* ---------- Upload file ---------- */
 // Menyimpan file ke folder uploads/ (maks. 5 MB, ekstensi diperiksa). Mengembalikan nama file atau null.
 function upload($file)
@@ -106,13 +105,21 @@ function upload($file)
         return null;
     }
     $ext     = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-    $allowed = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip', 'txt', 'png', 'jpg'];
+    $allowed = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip', 'txt', 'png', 'jpg', 'jpeg'];
     if (!in_array($ext, $allowed, true)) {
         return null;
     }
+
+    $folder = __DIR__ . '/uploads';
+    if (!is_dir($folder)) {
+        mkdir($folder, 0777, true);
+    }
+
     $name = bin2hex(random_bytes(8)) . '.' . $ext;
-    move_uploaded_file($file['tmp_name'], __DIR__ . '/uploads/' . $name);
-    return $name;
+    if (move_uploaded_file($file['tmp_name'], $folder . '/' . $name)) {
+        return $name;
+    }
+    return null;
 }
 
 /* ---------- Deadline efektif ---------- */
