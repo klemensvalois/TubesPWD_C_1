@@ -109,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $daftar_dosen = q("SELECT id, nama FROM lms_dosen.dosen ORDER BY nama")->fetchAll();
-top('Settings: Fakultas, Prodi & Kelas', 'admin/kelas.php', false);
+top('Akademik: Fakultas, Prodi & Kelas', 'admin/kelas.php', false);
 
 $daftar_fak   = q("SELECT * FROM lms_admin.fakultas ORDER BY id ASC")->fetchAll();
 $daftar_prodi = q("SELECT p.*, f.nama AS nama_fak

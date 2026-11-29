@@ -30,7 +30,7 @@ function menu($role)
             'dashboard.php'              => ['Dashboard', '&#9635;'],
             'admin/akun.php?t=dosen'     => ['Teachers', '&#9776;'],
             'admin/akun.php?t=mahasiswa' => ['Students', '&#9776;'],
-            'admin/kelas.php'            => ['Settings', '&#9881;'],
+            'admin/kelas.php'            => ['Academic', '&#xf19d;'],
         ];
     }
 
