@@ -61,6 +61,22 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     $sub     = ($user['role'] === 'admin') ? 'Staff IT Universitas Atma Jaya Yogyakarta' : ucfirst($user['role']);
     $fotoTop = !empty($user['foto']) ? (BASE . '/uploads/profil/' . e($user['foto'])) : '';
 
+    $unreadSocial = 0;
+    if (!empty($user['role']) && !empty($user['id']) && in_array($user['role'], ['dosen', 'mahasiswa'], true)) {
+        $myKey = $user['role'] . ':' . (int) $user['id'];
+        try {
+            $rowUnread = q(
+                "SELECT COUNT(*) AS total
+                 FROM lms_mahasiswa.messages
+                 WHERE receiver_key = ? AND is_read = 0",
+                [$myKey]
+            )->fetch();
+            $unreadSocial = (int) ($rowUnread['total'] ?? 0);
+        } catch (Throwable $e) {
+            $unreadSocial = 0;
+        }
+    }
+
     echo '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">' . "\n";
     echo '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="id"><head>';
     echo '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />';
@@ -95,7 +111,13 @@ function top($title, $active, $showTitle = true, $extraCss = [])
         $url   = $urls[$i];
         $item  = $menu[$url];
         $class = ($url === $active) ? ' class="on"' : '';
-        echo '<li><a href="' . BASE . '/' . $url . '"' . $class . '><i>' . $item[1] . '</i>' . $item[0] . '</a></li>';
+        $badge = '';
+        if ($url === 'social.php') {
+            $disp  = $unreadSocial > 0 ? '' : ' style="display:none;"';
+            $teks  = $unreadSocial > 99 ? '99+' : $unreadSocial;
+            $badge = '<span id="sb-social-badge" class="sb-badge"' . $disp . '>' . e($teks) . '</span>';
+        }
+        echo '<li><a href="' . BASE . '/' . $url . '"' . $class . '><i>' . $item[1] . '</i><span>' . $item[0] . '</span>' . $badge . '</a></li>';
     }
     echo '</ul>';
     echo '<div class="sb-logout-wrap">';
@@ -136,6 +158,16 @@ function bottom()
 {
     echo '</div></main></div>';
     echo '<script type="text/javascript" src="' . BASE . '/js/app.js?v=' . time() . '"></script>';
+    echo '<script type="text/javascript">(function(){';
+    echo 'var b=document.getElementById("sb-social-badge");if(!b)return;';
+    echo 'function syncSbUnread(){fetch("' . BASE . '/social/get_unread_counts.php")';
+    echo '.then(function(r){return r.json();}).then(function(m){';
+    echo 'if(!m||typeof m!=="object")return;';
+    echo 'var t=Object.keys(m).reduce(function(s,k){return s+(Number(m[k])||0);},0);';
+    echo 'if(t>0){b.textContent=t>99?"99+":String(t);b.style.display="inline-flex";}';
+    echo 'else{b.textContent="0";b.style.display="none";}});';
+    echo '}syncSbUnread();setInterval(syncSbUnread,4000);';
+    echo '})();</script>';
     echo '</body></html>';
 }
 

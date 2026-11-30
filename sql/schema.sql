@@ -149,3 +149,4 @@ CREATE TABLE IF NOT EXISTS lms_mahasiswa.materi_selesai (
     UNIQUE KEY uq_materi_mhs (materi_id, mhs_id)
 );
 
+    
