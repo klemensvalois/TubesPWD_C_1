@@ -55,13 +55,14 @@ function menu($role)
 
 function top($title, $active, $showTitle = true, $extraCss = [])
 {
-    $user    = $_SESSION['u'];
-    $menu    = menu($user['role']);
-    $label   = isset($menu[$active][0]) ? $menu[$active][0] : $title;
-    $sub     = ($user['role'] === 'admin') ? 'Staff IT Universitas Atma Jaya Yogyakarta' : ucfirst($user['role']);
-    $fotoTop = !empty($user['foto']) ? (BASE . '/uploads/profil/' . e($user['foto'])) : '';
-
+    $user         = $_SESSION['u'];
+    $menu         = menu($user['role']);
+    $label        = isset($menu[$active][0]) ? $menu[$active][0] : $title;
+    $icon         = isset($menu[$active][1]) ? $menu[$active][1] : '';
+    $sub          = ($user['role'] === 'admin') ? 'Staff IT Universitas Atma Jaya Yogyakarta' : ucfirst($user['role']);
+    $fotoTop      = !empty($user['foto']) ? (BASE . '/uploads/profil/' . e($user['foto'])) : '';
     $unreadSocial = 0;
+
     if (!empty($user['role']) && !empty($user['id']) && in_array($user['role'], ['dosen', 'mahasiswa'], true)) {
         $myKey = $user['role'] . ':' . (int) $user['id'];
         try {
@@ -77,6 +78,75 @@ function top($title, $active, $showTitle = true, $extraCss = [])
         }
     }
 
+    $searchItems = [];
+    foreach ($menu as $u => $it) {
+        $searchItems[] = [
+            'label' => $it[0],
+            'url'   => BASE . '/' . $u,
+            'path'  => $u,
+        ];
+    }
+
+    $pageContextItems = [];
+    $allowCourseSearch = !in_array($active, ['profile.php', 'dosen/nilai.php', 'mahasiswa/grades.php'], true);
+    if ($allowCourseSearch) {
+        try {
+            if ($user['role'] === 'mahasiswa') {
+                $rowsK = q(
+                    "SELECT k.*
+                     FROM lms_admin.kelas k
+                     JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id
+                     WHERE km.mhs_id = ?
+                     ORDER BY k.id DESC",
+                    [(int) $user['id']]
+                )->fetchAll();
+                foreach ($rowsK as $rk) {
+                    $namaKelas = $rk['nama'] ?? ($rk['nama_kelas'] ?? ($rk['judul'] ?? 'Mata Kuliah'));
+                    $kodeKelas = $rk['kode'] ?? ($rk['kode_mk'] ?? ($rk['semester'] ?? 'Kelas'));
+                    $urlKelas  = BASE . '/mahasiswa/kelas.php?id=' . (int) $rk['id'];
+                    $pageContextItems[] = [
+                        'group' => 'Mata Kuliah',
+                        'label' => (string) $namaKelas,
+                        'meta'  => (string) $kodeKelas,
+                        'url'   => $urlKelas,
+                    ];
+                }
+            } elseif ($user['role'] === 'dosen') {
+                $uid     = (int) $user['id'];
+                $allK    = q("SELECT * FROM lms_admin.kelas ORDER BY id DESC")->fetchAll();
+                $matched = [];
+                foreach ($allK as $rk) {
+                    $dId = $rk['dosen_id'] ?? ($rk['id_dosen'] ?? ($rk['pengajar_id'] ?? ($rk['user_id'] ?? null)));
+                    if ($dId !== null && (int) $dId === $uid) {
+                        $matched[] = $rk;
+                    }
+                }
+                $rowsK = !empty($matched) ? $matched : $allK;
+                foreach ($rowsK as $rk) {
+                    $namaKelas = $rk['nama'] ?? ($rk['nama_kelas'] ?? ($rk['judul'] ?? 'Mata Kuliah'));
+                    $kodeKelas = $rk['kode'] ?? ($rk['kode_mk'] ?? ($rk['semester'] ?? 'Kelas Dosen'));
+                    $urlKelas  = BASE . '/dosen/kelas.php?id=' . (int) $rk['id'];
+                    $pageContextItems[] = [
+                        'group' => 'Mata Kuliah',
+                        'label' => (string) $namaKelas,
+                        'meta'  => (string) $kodeKelas,
+                        'url'   => $urlKelas,
+                    ];
+                }
+            }
+        } catch (Throwable $e) {
+            $pageContextItems = [];
+        }
+    }
+
+    $searchConfig = [
+        'active'    => $active,
+        'role'      => $user['role'],
+        'base'      => BASE,
+        'menus'     => $searchItems,
+        'pageItems' => $pageContextItems,
+    ];
+
     echo '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">' . "\n";
     echo '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="id"><head>';
     echo '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />';
@@ -84,7 +154,7 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/variables.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/reset.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/sidebar.css" />';
-    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/topbar.css" />';
+    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/topbar.css?v=' . time() . '" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/dashboard.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/table-badges.css" />';
@@ -97,6 +167,9 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     for ($i = 0; $i < $n_css; $i++) {
         echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/' . e($extraCss[$i]) . '" />';
     }
+
+    echo '<script type="text/javascript">window.LMS_SEARCH_CFG=' . json_encode($searchConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script>';
+
     echo '</head><body><div class="app">';
 
     echo '<aside class="side">';
@@ -108,16 +181,17 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     $urls = array_keys($menu);
     $n_m  = count($urls);
     for ($i = 0; $i < $n_m; $i++) {
-        $url   = $urls[$i];
-        $item  = $menu[$url];
-        $class = ($url === $active) ? ' class="on"' : '';
-        $badge = '';
+        $url     = $urls[$i];
+        $item    = $menu[$url];
+        $class   = ($url === $active) ? ' class="on"' : '';
+        $iconKey = basename(parse_url($url, PHP_URL_PATH));
+        $badge   = '';
         if ($url === 'social.php') {
             $disp  = $unreadSocial > 0 ? '' : ' style="display:none;"';
             $teks  = $unreadSocial > 99 ? '99+' : $unreadSocial;
             $badge = '<span id="sb-social-badge" class="sb-badge"' . $disp . '>' . e($teks) . '</span>';
         }
-        echo '<li><a href="' . BASE . '/' . $url . '"' . $class . '><i>' . $item[1] . '</i><span>' . $item[0] . '</span>' . $badge . '</a></li>';
+        echo '<li><a href="' . BASE . '/' . $url . '"' . $class . ' data-icon="' . e($iconKey) . '"><i data-icon="' . e($iconKey) . '">' . $item[1] . '</i><span>' . $item[0] . '</span>' . $badge . '</a></li>';
     }
     echo '</ul>';
     echo '<div class="sb-logout-wrap">';
@@ -126,10 +200,25 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     echo '</aside>';
 
     echo '<main class="main">';
+    $activeIconKey = basename(parse_url($active, PHP_URL_PATH));
+
     echo '<header class="topbar">';
-    echo '<span class="bc">&#9647; &nbsp;&#9734; &nbsp;&nbsp;<span class="mut">' . e($label) . '</span> &nbsp;/&nbsp; Overview</span>';
-    echo '<div class="tools" style="display:flex;align-items:center;gap:12px;">';
-    echo '<span class="srch">Search &nbsp;&nbsp;&#8984;K</span> &#9788; &#8634; &#9750;';
+    echo '<div class="tb-active">';
+    if ($icon !== '') {
+        echo '<i class="tb-active-ico" data-icon="' . e($activeIconKey) . '">' . $icon . '</i>';
+    }
+    echo '<span class="tb-active-title">' . e($label) . '</span>';
+    echo '<span class="tb-active-sub">/ Overview</span>';
+    echo '</div>';
+    echo '<div class="tools">';
+    echo '<div class="lms-bar-wrap" id="lmsBarWrap">';
+    echo '<div class="lms-bar-pill">';
+    echo '<span class="lms-bar-ico" aria-hidden="true">&#128269;</span>';
+    echo '<input type="text" id="lmsBarInput" class="lms-bar-input" placeholder="Search" autocomplete="off" aria-label="LMS Search" />';
+    echo '<button type="button" id="lmsBarClear" class="lms-bar-clear" title="Bersihkan" style="display:none;">&times;</button>';
+    echo '</div>';
+    echo '<div id="lmsBarDropdown" class="lms-bar-dd" style="display:none;"></div>';
+    echo '</div>';
     echo '<a href="' . BASE . '/profile.php" class="top-user" title="Buka Profil">';
     echo '<span class="top-user-info">';
     echo '<span class="top-user-name">' . e($user['nama']) . '</span>';
@@ -158,6 +247,7 @@ function bottom()
 {
     echo '</div></main></div>';
     echo '<script type="text/javascript" src="' . BASE . '/js/app.js?v=' . time() . '"></script>';
+
     echo '<script type="text/javascript">(function(){';
     echo 'var b=document.getElementById("sb-social-badge");if(!b)return;';
     echo 'function syncSbUnread(){fetch("' . BASE . '/social/get_unread_counts.php")';
@@ -168,6 +258,138 @@ function bottom()
     echo 'else{b.textContent="0";b.style.display="none";}});';
     echo '}syncSbUnread();setInterval(syncSbUnread,4000);';
     echo '})();</script>';
+
+    echo '<script type="text/javascript">(function(){';
+    echo 'var cfg=window.LMS_SEARCH_CFG||{};';
+    echo 'var active=cfg.active||"";';
+    echo 'var menus=Array.isArray(cfg.menus)?cfg.menus:[];';
+    echo 'var pageItems=Array.isArray(cfg.pageItems)?cfg.pageItems:[];';
+    echo 'var wrap=document.getElementById("lmsBarWrap");';
+    echo 'var input=document.getElementById("lmsBarInput");';
+    echo 'var clearBtn=document.getElementById("lmsBarClear");';
+    echo 'var dd=document.getElementById("lmsBarDropdown");';
+    echo 'if(!wrap||!input||!dd)return;';
+
+    echo 'if(active==="dashboard.php"||active==="mahasiswa/dashboard.php"||active==="dosen/kelas.php"){';
+    echo 'input.placeholder="Cari mata kuliah...";';
+    echo '}else if(active==="social.php"){';
+    echo 'input.placeholder="Cari kontak / chat...";';
+    echo '}else{';
+    echo 'input.placeholder="Search";';
+    echo '}';
+
+    echo 'var results=[];var selIdx=0;';
+
+    echo 'function buildResults(q){';
+    echo 'var s=(q||"").toLowerCase().trim();';
+    echo 'var list=[];';
+
+    echo 'if(active==="social.php"){';
+    echo 'var seen={};';
+    echo 'var contactList=[];';
+    echo 'var allEls=document.querySelectorAll("a, button, li, div");';
+    echo 'allEls.forEach(function(el){';
+    echo 'if(el.closest("#lmsBarWrap")||el.closest(".topbar")||el.closest(".side"))return;';
+    echo 'var isContactLike=el.hasAttribute("data-contact-name")||el.hasAttribute("data-user-key")||el.hasAttribute("data-peer")||/(contact|chat|thread|user|peer|teman|kontak|item)/i.test(el.className||"");';
+    echo 'if(!isContactLike)return;';
+    echo 'var hasInnerMatch=false;';
+    echo 'el.querySelectorAll("a, button, li, div").forEach(function(ch){';
+    echo 'if(ch===el)return;';
+    echo 'var chTxt=(ch.textContent||"").replace(/\s+/g," ").trim();';
+    echo 'if(chTxt&&chTxt.length<el.textContent.replace(/\s+/g," ").trim().length&&(!s||chTxt.toLowerCase().indexOf(s)!==-1)){';
+    echo 'if(/(contact|chat|thread|user|peer|teman|kontak|item)/i.test(ch.className||"")||ch.hasAttribute("data-contact-name")||ch.hasAttribute("data-user-key")||ch.hasAttribute("data-peer")){hasInnerMatch=true;}';
+    echo '}';
+    echo '});';
+    echo 'if(hasInnerMatch)return;';
+    echo 'var raw=(el.getAttribute("data-contact-name")||el.textContent||"").replace(/\s+/g," ").trim();';
+    echo 'var clean=raw.replace(/\s+\d+\s+(dosen|mahasiswa)\b/ig," $1").replace(/\s{2,}/g," ").trim();';
+    echo 'if(!clean||clean.length>45)return;';
+    echo 'var roleMatches=clean.match(/\b(dosen|mahasiswa)\b/gi)||[];';
+    echo 'if(roleMatches.length>1)return;';
+    echo 'var key=clean.toLowerCase();';
+    echo 'if(seen[key])return;';
+    echo 'if(!s||key.indexOf(s)!==-1||raw.toLowerCase().indexOf(s)!==-1){';
+    echo 'seen[key]=1;';
+    echo 'var clickTarget=el.matches("a,button")?el:(el.querySelector("a,button")||el);';
+    echo 'contactList.push({group:"Kontak",label:clean,meta:"Chat",action:function(){clickTarget.click();}});';
+    echo '}';
+    echo '});';
+    echo 'list=list.concat(contactList);';
+    echo '}';
+
+    echo 'function pick(i){';
+    echo 'var item=results[i];if(!item)return;';
+    echo 'dd.style.display="none";';
+    echo 'if(typeof item.action==="function"){item.action();return;}';
+    echo 'if(item.url){';
+    echo 'window.location.assign(item.url);';
+    echo 'setTimeout(function(){if(window.location.href!==item.url){window.location.href=item.url;}},60);';
+    echo '}';
+    echo '}';
+
+    echo 'pageItems.forEach(function(it){';
+    echo 'var lbl=(it.label||""),mt=(it.meta||"");';
+    echo 'if(!s||lbl.toLowerCase().indexOf(s)!==-1||mt.toLowerCase().indexOf(s)!==-1){';
+    echo 'list.push({group:it.group||"Panel Aktif",label:lbl,meta:mt,url:it.url});';
+    echo '}';
+    echo '});';
+
+    echo 'menus.forEach(function(m){';
+    echo 'var lbl=(m.label||""),pth=(m.path||"");';
+    echo 'if(!s||lbl.toLowerCase().indexOf(s)!==-1||pth.toLowerCase().indexOf(s)!==-1){';
+    echo 'list.push({group:"Menu",label:lbl,meta:pth,url:m.url});';
+    echo '}';
+    echo '});';
+
+    echo 'return list.slice(0,8);';
+    echo '}';
+
+    echo 'function renderDD(){';
+    echo 'var q=input.value||"";';
+    echo 'if(clearBtn)clearBtn.style.display=q.length?"inline-flex":"none";';
+    echo 'results=buildResults(q);';
+    echo 'selIdx=0;';
+    echo 'if(!results.length){';
+    echo 'dd.innerHTML="<div class=\\"lms-bar-empty\\">Tidak ada hasil yang cocok.</div>";';
+    echo 'dd.style.display="block";return;';
+    echo '}';
+    echo 'var html="";';
+    echo 'results.forEach(function(r,i){';
+    echo 'html+="<div class=\\"lms-bar-row"+(i===selIdx?" is-sel":"")+"\\" data-i=\\""+i+"\\">";';
+    echo 'html+="<div><span class=\\"lms-bar-badge\\">"+r.group+"</span> <strong>"+r.label+"</strong></div>";';
+    echo 'html+="<small>"+r.meta+"</small></div>";';
+    echo '});';
+    echo 'dd.innerHTML=html;';
+    echo 'dd.style.display="block";';
+    echo 'dd.querySelectorAll(".lms-bar-row").forEach(function(row){';
+    echo 'row.addEventListener("mousedown",function(e){e.preventDefault();pick(Number(row.getAttribute("data-i")));});';
+    echo '});';
+    echo '}';
+
+    echo 'function pick(i){';
+    echo 'var item=results[i];if(!item)return;';
+    echo 'dd.style.display="none";';
+    echo 'if(typeof item.action==="function"){item.action();return;}';
+    echo 'if(item.url){window.location.href=item.url;}';
+    echo '}';
+
+    echo 'input.addEventListener("focus",renderDD);';
+    echo 'input.addEventListener("input",renderDD);';
+    echo 'input.addEventListener("blur",function(){setTimeout(function(){dd.style.display="none";},140);});';
+    echo 'if(clearBtn){clearBtn.addEventListener("mousedown",function(e){e.preventDefault();input.value="";renderDD();input.focus();});}';
+
+    echo 'input.addEventListener("keydown",function(e){';
+    echo 'if(e.key==="ArrowDown"){e.preventDefault();if(results.length){selIdx=(selIdx+1)%results.length;renderDD();}}';
+    echo 'else if(e.key==="ArrowUp"){e.preventDefault();if(results.length){selIdx=(selIdx-1+results.length)%results.length;renderDD();}}';
+    echo 'else if(e.key==="Enter"){e.preventDefault();if(results.length)pick(selIdx);}';
+    echo 'else if(e.key==="Escape"){dd.style.display="none";input.blur();}';
+    echo '});';
+
+    echo 'document.addEventListener("keydown",function(e){';
+    echo 'if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();input.focus();renderDD();}';
+    echo '});';
+    echo '})();</script>';
+
     echo '</body></html>';
 }
 

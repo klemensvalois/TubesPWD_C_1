@@ -149,6 +149,16 @@ top('Social', 'social.php');
             flex-direction: column;
             gap: 8px;
         }
+        .social-load-more {
+            align-self: center;
+            font-size: 11.5px;
+            color: #555;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 999px;
+            padding: 4px 12px;
+            margin-bottom: 4px;
+        }
         .msg-bubble {
             max-width: 72%;
             padding: 9px 13px;
@@ -274,9 +284,119 @@ top('Social', 'social.php');
 
     <script>
         const currentUserKey = <?= json_encode($my_key) ?>;
+        const PAGE_LIMIT = 20;
+
         let activePartnerKey = null;
         let activeRoleFilter = 'all';
         let pollTimer = null;
+        let isLoadingOlder = false;
+
+        // Simpan state riwayat per kontak: { map: { [id]: row }, hasMore: bool, initialized: bool }
+        const chatStore = {};
+
+        function ensurePeerStore(peerKey) {
+            if (!chatStore[peerKey]) {
+                chatStore[peerKey] = {
+                    byId: {},
+                    hasMore: true,
+                    initialized: false
+                };
+            }
+            return chatStore[peerKey];
+        }
+
+        function mergeRows(peerKey, rows, markAsOlderBatch) {
+            const store = ensurePeerStore(peerKey);
+            if (!Array.isArray(rows)) return 0;
+
+            let added = 0;
+            rows.forEach((r, idx) => {
+                if (!r) return;
+                const msgId = r.id !== undefined && r.id !== null
+                    ? Number(r.id)
+                    : `${r.sender_key || ''}_${r.waktu || ''}_${r.message || ''}_${idx}`;
+                if (!Object.prototype.hasOwnProperty.call(store.byId, msgId)) {
+                    store.byId[msgId] = {
+                        ...r,
+                        _id: msgId
+                    };
+                    added++;
+                }
+            });
+
+            if (markAsOlderBatch && rows.length < PAGE_LIMIT) {
+                store.hasMore = false;
+            }
+            return added;
+        }
+
+        function getSortedMessages(peerKey) {
+            const store = ensurePeerStore(peerKey);
+            const list = Object.values(store.byId);
+            list.sort((a, b) => {
+                const na = Number(a._id);
+                const nb = Number(b._id);
+                if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) {
+                    return na - nb;
+                }
+                return String(a._id).localeCompare(String(b._id));
+            });
+            return list;
+        }
+
+        function getOldestNumericId(peerKey) {
+            const list = getSortedMessages(peerKey);
+            for (let i = 0; i < list.length; i++) {
+                const n = Number(list[i]._id);
+                if (!Number.isNaN(n) && n > 0) return n;
+            }
+            return 0;
+        }
+
+        function renderChatBox(peerKey, options = {}) {
+            if (peerKey !== activePartnerKey) return;
+            const box = document.getElementById('socialMessages');
+            const store = ensurePeerStore(peerKey);
+            const list = getSortedMessages(peerKey);
+
+            const prevScrollHeight = box.scrollHeight;
+            const prevScrollTop = box.scrollTop;
+            const nearBottom = (box.scrollHeight - box.scrollTop) <= (box.clientHeight + 70);
+
+            box.innerHTML = '';
+
+            if (!list.length) {
+                box.innerHTML = '<div class="social-empty">Belum ada riwayat pesan.</div>';
+                return;
+            }
+
+            if (store.hasMore) {
+                const hint = document.createElement('div');
+                hint.className = 'social-load-more';
+                hint.id = 'socialLoadMoreIndicator';
+                hint.textContent = isLoadingOlder ? 'Memuat pesan sebelumnya...' : 'Scroll ke atas untuk memuat pesan sebelumnya';
+                box.appendChild(hint);
+            }
+
+            list.forEach(r => {
+                const mine = r.sender_key === currentUserKey;
+                const bubble = document.createElement('div');
+                bubble.className = `msg-bubble ${mine ? 'msg-sent' : 'msg-received'}`;
+                if (r._id !== undefined) {
+                    bubble.setAttribute('data-msg-id', String(r._id));
+                }
+                bubble.innerHTML = `${escapeHtml(r.message || '')}<span class="msg-meta">${escapeHtml(r.waktu || '')}</span>`;
+                box.appendChild(bubble);
+            });
+
+            if (options.preserveScroll) {
+                const newScrollHeight = box.scrollHeight;
+                box.scrollTop = Math.max(0, prevScrollTop + (newScrollHeight - prevScrollHeight));
+            } else if (options.forceBottom || !store.initialized || nearBottom) {
+                box.scrollTop = box.scrollHeight;
+                store.initialized = true;
+            }
+        }
 
         function applyUserFilters() {
             const kw = document.getElementById('socialSearch').value.toLowerCase().trim();
@@ -336,15 +456,18 @@ top('Social', 'social.php');
 
         function openChat(partnerKey, partnerName, partnerRole, el) {
             activePartnerKey = partnerKey;
+            isLoadingOlder = false;
+            ensurePeerStore(partnerKey).initialized = false;
+
             document.querySelectorAll('.social-user-item').forEach(item => item.classList.remove('active'));
-            el.classList.add('active');
+            if (el) el.classList.add('active');
             updateUnreadBadge(partnerKey, 0);
 
             document.getElementById('socialChatHeader').textContent = `${partnerName} (${partnerRole})`;
             document.getElementById('socialChatForm').style.display = 'flex';
 
             markAsRead(partnerKey);
-            fetchMessages();
+            fetchMessages({ forceBottom: true });
             if (pollTimer) clearInterval(pollTimer);
             pollTimer = setInterval(() => {
                 fetchMessages();
@@ -352,32 +475,69 @@ top('Social', 'social.php');
             }, 2500);
         }
 
-        function fetchMessages() {
-            if (!activePartnerKey) return;
-            fetch(`social/get_messages.php?user_key=${encodeURIComponent(activePartnerKey)}`)
+        function fetchMessages(options = {}) {
+            const targetKey = activePartnerKey;
+            if (!targetKey) return Promise.resolve();
+
+            const url = `social/get_messages.php?user_key=${encodeURIComponent(targetKey)}&limit=${PAGE_LIMIT}`;
+            return fetch(url)
                 .then(res => res.json())
-                .then(rows => {
-                    const box = document.getElementById('socialMessages');
-                    const nearBottom = box.scrollHeight - box.scrollTop <= box.clientHeight + 60;
-                    box.innerHTML = '';
-
-                    if (!Array.isArray(rows) || !rows.length) {
-                        box.innerHTML = '<div class="social-empty">Belum ada riwayat pesan.</div>';
-                        return;
-                    }
-
-                    rows.forEach(r => {
-                        const mine = r.sender_key === currentUserKey;
-                        const bubble = document.createElement('div');
-                        bubble.className = `msg-bubble ${mine ? 'msg-sent' : 'msg-received'}`;
-                        bubble.innerHTML = `${escapeHtml(r.message)}<span class="msg-meta">${escapeHtml(r.waktu)}</span>`;
-                        box.appendChild(bubble);
-                    });
-
-                    if (nearBottom) box.scrollTop = box.scrollHeight;
+                .then(data => {
+                    const rows = Array.isArray(data) ? data : (Array.isArray(data.messages) ? data.messages : []);
+                    mergeRows(targetKey, rows, false);
+                    renderChatBox(targetKey, options);
                 })
                 .catch(err => console.error('Fetch messages error:', err));
         }
+
+        function loadOlderMessages() {
+            const targetKey = activePartnerKey;
+            if (!targetKey || isLoadingOlder) return;
+
+            const store = ensurePeerStore(targetKey);
+            if (!store.hasMore) return;
+
+            const oldestId = getOldestNumericId(targetKey);
+            if (!oldestId) {
+                store.hasMore = false;
+                renderChatBox(targetKey);
+                return;
+            }
+
+            isLoadingOlder = true;
+            const ind = document.getElementById('socialLoadMoreIndicator');
+            if (ind) ind.textContent = 'Memuat pesan sebelumnya...';
+
+            const url = `social/get_messages.php?user_key=${encodeURIComponent(targetKey)}&before_id=${encodeURIComponent(oldestId)}&limit=${PAGE_LIMIT}`;
+            fetch(url)
+                .then(res => res.json())
+                .then(data => {
+                    const rows = Array.isArray(data) ? data : (Array.isArray(data.messages) ? data.messages : []);
+                    if (rows.length === 0) {
+                        store.hasMore = false;
+                    } else {
+                        mergeRows(targetKey, rows, true);
+                    }
+                    renderChatBox(targetKey, { preserveScroll: true });
+                })
+                .catch(err => {
+                    console.error('Load older messages error:', err);
+                })
+                .finally(() => {
+                    isLoadingOlder = false;
+                    const indAfter = document.getElementById('socialLoadMoreIndicator');
+                    if (indAfter && store.hasMore) {
+                        indAfter.textContent = 'Scroll ke atas untuk memuat pesan sebelumnya';
+                    }
+                });
+        }
+
+        document.getElementById('socialMessages').addEventListener('scroll', function () {
+            if (!activePartnerKey) return;
+            if (this.scrollTop <= 40) {
+                loadOlderMessages();
+            }
+        });
 
         document.getElementById('socialChatForm').addEventListener('submit', function (e) {
             e.preventDefault();
@@ -401,10 +561,8 @@ top('Social', 'social.php');
                 .then(data => {
                     if (data.status === 'success') {
                         input.value = '';
-                        fetchMessages();
+                        fetchMessages({ forceBottom: true });
                         refreshUnreadCounts();
-                        const box = document.getElementById('socialMessages');
-                        box.scrollTop = box.scrollHeight;
                     } else {
                         alert('Gagal kirim: ' + (data.message || 'Unknown error'));
                     }
