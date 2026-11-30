@@ -1,6 +1,13 @@
 <?php
 require 'config.php';
 require 'includes/layout.php';
+if (empty($_SESSION['u'])) {
+    go('index.xhtml');
+}
+
+if (($_SESSION['u']['role'] ?? '') !== 'admin') {
+    go('dashboard.php');
+}
 
 $error = '';
 $nama  = '';
