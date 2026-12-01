@@ -83,7 +83,7 @@ function menu($role)
         ];
     }
 
-    $hal_dashboard = ($role === 'dosen') ? 'dosen/kelas.php' : 'mahasiswa/dashboard.php';
+    $hal_dashboard = ($role === 'dosen') ? 'dosen/dashboard.php' : 'mahasiswa/dashboard.php';
     $menu = [
         'dashboard.php' => ['Home', '&#8962;'],
         $hal_dashboard  => ['Dashboard', '&#9635;'],
@@ -91,6 +91,7 @@ function menu($role)
     ];
 
     if ($role === 'dosen') {
+        $menu['dosen/kelas.php'] = ['Kelas', '&#9776;'];
         $menu['dosen/nilai.php'] = ['Grades', '&#9780;'];
     } else {
         $menu['mahasiswa/grades.php'] = ['Grades', '&#9780;'];
