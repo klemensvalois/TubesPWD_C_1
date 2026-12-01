@@ -355,11 +355,15 @@ a.recent-link .recent-info small {
 }
 
 .act-icon-materi {
-    background-color: #2563eb;
+    background: #dbeafe;
+    color: #1e3a8a;
+    border: 1px solid #bfdbfe;
 }
 
 .act-icon-tugas {
-    background-color: #ec4899;
+    background: #fef3c7;
+    color: #b45309;
+    border: 1px solid #fde68a;
 }
 
 .act-title-wrap {
@@ -424,7 +428,8 @@ a.badge-todo:hover {
 .act-meta {
     margin-top: 12px;
     padding: 10px 14px;
-    background-color: #f8fafc;
+    background-color: #faf8f5;
+    border: 1px solid #eeeae3;
     border-radius: 6px;
     font-size: 13px;
     color: #334155;

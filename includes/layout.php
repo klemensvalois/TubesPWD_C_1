@@ -163,6 +163,9 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/profile.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/blog.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/auth.css" />';
+    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css?v=' . time() . '" />';
+    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/dashboard.css?v=' . time() . '" />';
+echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css?v=' . time() . '" />';
     $n_css = count($extraCss);
     for ($i = 0; $i < $n_css; $i++) {
         echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/' . e($extraCss[$i]) . '" />';
