@@ -6,7 +6,6 @@ require '../includes/layout.php';
 $id_dosen = (int) $_SESSION['u']['id'];
 $nama_dsn = $_SESSION['u']['nama'];
 
-// Pastikan tabel materi_selesai tersedia agar query progres baca selalu aman
 q("CREATE TABLE IF NOT EXISTS lms_mahasiswa.materi_selesai (
     id INT AUTO_INCREMENT PRIMARY KEY,
     materi_id INT NOT NULL,
@@ -15,7 +14,6 @@ q("CREATE TABLE IF NOT EXISTS lms_mahasiswa.materi_selesai (
     UNIQUE KEY uq_materi_mhs (materi_id, mhs_id)
 )");
 
-// 1. Data ringkasan per kelas yang diampu dosen
 $kelas_list = q("SELECT k.id, k.kode, k.nama, k.tahun_ajaran, k.jml_week,
                         (SELECT COUNT(*) FROM lms_admin.kelas_mhs km WHERE km.kelas_id = k.id) AS jml_mhs,
                         (SELECT COUNT(*) FROM lms_dosen.materi m WHERE m.kelas_id = k.id AND m.dosen_id = k.dosen_id) AS jml_materi,
@@ -36,19 +34,16 @@ $kelas_list = q("SELECT k.id, k.kode, k.nama, k.tahun_ajaran, k.jml_week,
                  WHERE k.dosen_id = ?
                  ORDER BY k.id DESC", [$id_dosen])->fetchAll();
 
-// 2. Total mahasiswa unik lintas kelas yang diampu
 $total_mhs_unik = (int) q("SELECT COUNT(DISTINCT km.mhs_id) AS c
                            FROM lms_admin.kelas_mhs km
                            JOIN lms_admin.kelas k ON k.id = km.kelas_id
                            WHERE k.dosen_id = ?", [$id_dosen])->fetch()['c'];
 
-// 3. Perpanjangan deadline yang masih aktif
 $total_ext_aktif = (int) q("SELECT COUNT(*) AS c
                             FROM lms_dosen.perpanjangan p
                             JOIN lms_dosen.tugas t ON t.id = p.tugas_id
                             WHERE t.dosen_id = ? AND p.deadline_baru >= NOW()", [$id_dosen])->fetch()['c'];
 
-// 4. Rekap seluruh pengumpulan tugas & status penilaian
 $kumpul_rows = q("SELECT p.id, p.waktu, t.deadline, n.nilai,
                          COALESCE((SELECT MAX(pr.deadline_baru)
                                    FROM lms_dosen.perpanjangan pr
@@ -80,16 +75,15 @@ foreach ($kumpul_rows as $kr) {
 }
 
 $persen_dinilai = ($total_kumpul > 0) ? round(($sudah_dinilai / $total_kumpul) * 100) : 0;
-$persen_belum   = ($total_kumpul > 0) ? (100 - $persen_dinilai) : 0;
+$persen_tepat   = ($total_kumpul > 0) ? round(($tepat_waktu / $total_kumpul) * 100) : 0;
 
-// Hitung total materi, tugas, target pengumpulan, serta kelas dengan rata-rata terbaik
-$total_kelas    = count($kelas_list);
-$total_materi   = 0;
-$total_tugas    = 0;
-$target_kumpul  = 0;
-$sem_aktif      = ($total_kelas > 0) ? $kelas_list[0]['tahun_ajaran'] : date('Y');
-$mk_tertinggi   = '-';
-$nilai_max_mk   = -1;
+$total_kelas   = count($kelas_list);
+$total_materi  = 0;
+$total_tugas   = 0;
+$target_kumpul = 0;
+$sem_aktif     = ($total_kelas > 0) ? $kelas_list[0]['tahun_ajaran'] : date('Y');
+$mk_tertinggi  = '-';
+$nilai_max_mk  = -1;
 
 foreach ($kelas_list as $kl) {
     $total_materi  += (int) $kl['jml_materi'];
@@ -104,7 +98,6 @@ foreach ($kelas_list as $kl) {
 $rasio_kumpul = ($target_kumpul > 0) ? min(100, round(($total_kumpul / $target_kumpul) * 100)) : 0;
 $rata_umum    = ($sudah_dinilai > 0) ? number_format($sum_semua / $sudah_dinilai, 1) : '-';
 
-// 5. Antrean Koreksi Cepat (5 pengumpulan terbaru yang belum dinilai)
 $antrean = q("SELECT p.tugas_id, p.waktu, m.nama AS nama_mhs, m.npm,
                      t.judul AS judul_tugas, t.kelas_id, t.week, k.kode AS kode_kelas
               FROM lms_mahasiswa.pengumpulan p
@@ -114,10 +107,9 @@ $antrean = q("SELECT p.tugas_id, p.waktu, m.nama AS nama_mhs, m.npm,
               LEFT JOIN lms_dosen.nilai n ON n.tugas_id = p.tugas_id AND n.mhs_id = p.mhs_id
               WHERE t.dosen_id = ? AND n.nilai IS NULL
               ORDER BY p.waktu DESC
-              LIMIT 5", [$id_dosen])->fetchAll();
+              LIMIT 6", [$id_dosen])->fetchAll();
 
-// 6. Deadline tugas terdekat (5 tugas mendatang / terbaru)
-$deadlines = q("SELECT t.id, t.kelas_id, t.week, t.judul, t.deadline, k.kode AS kode_kelas, k.nama AS nama_kelas,
+$deadlines = q("SELECT t.id, t.kelas_id, t.week, t.judul, t.deadline, k.kode AS kode_kelas,
                        (SELECT COUNT(*) FROM lms_mahasiswa.pengumpulan p WHERE p.tugas_id = t.id) AS jml_kumpul,
                        (SELECT COUNT(*) FROM lms_admin.kelas_mhs km WHERE km.kelas_id = t.kelas_id) AS jml_mhs
                 FROM lms_dosen.tugas t
@@ -126,306 +118,260 @@ $deadlines = q("SELECT t.id, t.kelas_id, t.week, t.judul, t.deadline, k.kode AS 
                 ORDER BY (t.deadline >= NOW()) DESC, t.deadline ASC
                 LIMIT 5", [$id_dosen])->fetchAll();
 
-$warna_badge = ['ic-amber', 'ic-blue', 'ic-pink', 'ic-purple', 'ic-green'];
-
-top('Dashboard Dosen', 'dosen/dashboard.php', false, ['dosen-dashboard.css']);
+top('Dashboard', 'dosen/dashboard.php', false, ['dosen-dashboard.css']);
 ?>
 
-<div class="dd-head">
-    <div>
-        <h1>Ringkasan Pengajaran</h1>
-        <p class="dd-head-sub">Selamat datang, <?php echo e($nama_dsn); ?> &middot; Pantau progres kelas dan antrean koreksi dalam satu layar.</p>
-    </div>
-    <div class="dd-sem-badge">
-        <small>Tahun Ajaran Aktif</small>
-        <?php echo e($sem_aktif); ?>
-    </div>
-</div>
-
-<!-- BARIS 1: 3 KARTU ANALITIK UTAMA -->
-<div class="dd-grid-3">
-
-    <!-- Kartu 1: Total Mahasiswa & Rincian Kelas -->
-    <div class="dd-card">
-        <div class="dd-card-top">
-            <div>
-                <h2 class="dd-card-title">Mahasiswa Diampu</h2>
-                <p class="dd-card-sub">Aktif pada <?php echo $total_kelas; ?> kelas semester ini</p>
-            </div>
-            <a class="dd-link" href="<?php echo BASE; ?>/dosen/kelas.php">Kelola &rsaquo;</a>
+<div class="dd-wrap">
+    <div class="dd-top">
+        <div>
+            <h1>Dashboard Pengajaran</h1>
+            <p class="dd-meta">
+                <?php echo e($nama_dsn); ?> &middot; Periode <strong><?php echo e($sem_aktif); ?></strong>
+            </p>
         </div>
-
-        <div class="dd-big-num">
-            <strong><?php echo $total_mhs_unik; ?></strong>
-            <span>Mahasiswa Terdaftar</span>
-        </div>
-
-        <div class="dd-mini-grid">
-            <div class="dd-mini-item">
-                <span class="dd-mini-ic ic-blue">&#9635;</span>
-                <div class="dd-mini-meta"><small>Kelas</small><strong><?php echo $total_kelas; ?></strong></div>
-            </div>
-            <div class="dd-mini-item">
-                <span class="dd-mini-ic ic-pink">&#9780;</span>
-                <div class="dd-mini-meta"><small>Materi</small><strong><?php echo $total_materi; ?></strong></div>
-            </div>
-            <div class="dd-mini-item">
-                <span class="dd-mini-ic ic-amber">&#9998;</span>
-                <div class="dd-mini-meta"><small>Tugas</small><strong><?php echo $total_tugas; ?></strong></div>
-            </div>
-            <div class="dd-mini-item">
-                <span class="dd-mini-ic ic-purple">&#9201;</span>
-                <div class="dd-mini-meta"><small>Perpanjangan</small><strong><?php echo $total_ext_aktif; ?></strong></div>
-            </div>
+        <div class="dd-actions">
+            <a class="dd-btn" href="<?php echo BASE; ?>/dosen/kelas.php">Kelola Kelas</a>
+            <a class="dd-btn dd-btn-primary" href="<?php echo BASE; ?>/dosen/nilai.php">Buka Penilaian</a>
         </div>
     </div>
 
-    <!-- Kartu 2: Donut Chart Status Penilaian -->
-    <div class="dd-card">
-        <div class="dd-card-top">
-            <div>
-                <h2 class="dd-card-title">Status Penilaian</h2>
-                <p class="dd-card-sub">Perbandingan tugas dikoreksi</p>
-            </div>
-            <a class="dd-link" href="<?php echo BASE; ?>/dosen/nilai.php">Nilai &rsaquo;</a>
+    <!-- STRIP KPI RINGKAS -->
+    <div class="dd-kpi-strip">
+        <div class="dd-kpi">
+            <span class="dd-kpi-lbl">Kelas Diampu</span>
+            <strong class="dd-kpi-val"><?php echo $total_kelas; ?></strong>
+            <span class="dd-kpi-sub"><?php echo $total_mhs_unik; ?> mahasiswa terdaftar</span>
         </div>
-
-        <div class="dd-donut-wrap">
-            <span class="dd-pct-tag"><?php echo $persen_belum; ?>%</span>
-            <?php
-            $bg_donut = ($total_kumpul > 0)
-                ? 'conic-gradient(#ef5b7d 0% ' . $persen_dinilai . '%, #4f8ef7 ' . $persen_dinilai . '% 100%)'
-                : 'conic-gradient(#e2e8f0 0% 100%)';
-            ?>
-            <div class="dd-donut" style="background: <?php echo $bg_donut; ?>;">
-                <div class="dd-donut-hole">
-                    <strong><?php echo $total_kumpul; ?></strong>
-                    <small>Terkumpul</small>
-                </div>
-            </div>
-            <span class="dd-pct-tag"><?php echo $persen_dinilai; ?>%</span>
+        <div class="dd-kpi">
+            <span class="dd-kpi-lbl">Perlu Dinilai</span>
+            <strong class="dd-kpi-val<?php echo ($belum_dinilai > 0) ? ' is-alert' : ''; ?>"><?php echo $belum_dinilai; ?></strong>
+            <span class="dd-kpi-sub">dari <?php echo $total_kumpul; ?> tugas terkumpul</span>
         </div>
-
-        <div class="dd-legend-2">
-            <div>
-                <strong><?php echo $belum_dinilai; ?></strong>
-                <small><span class="dd-dot" style="background:#4f8ef7;"></span>Belum Dinilai</small>
-            </div>
-            <div>
-                <strong><?php echo $sudah_dinilai; ?></strong>
-                <small><span class="dd-dot" style="background:#ef5b7d;"></span>Sudah Dinilai</small>
-            </div>
+        <div class="dd-kpi">
+            <span class="dd-kpi-lbl">Materi &amp; Tugas</span>
+            <strong class="dd-kpi-val"><?php echo $total_materi . ' / ' . $total_tugas; ?></strong>
+            <span class="dd-kpi-sub">materi / tugas terbit</span>
+        </div>
+        <div class="dd-kpi">
+            <span class="dd-kpi-lbl">Rata-rata Nilai</span>
+            <strong class="dd-kpi-val"><?php echo $rata_umum; ?></strong>
+            <span class="dd-kpi-sub"><?php echo $total_ext_aktif; ?> perpanjangan aktif</span>
         </div>
     </div>
 
-    <!-- Kartu 3: Progress Ring Rasio Pengumpulan -->
-    <div class="dd-card">
-        <div class="dd-card-top">
-            <div>
-                <h2 class="dd-card-title">Rasio Pengumpulan</h2>
-                <p class="dd-card-sub">Total kumpul vs target seluruh tugas</p>
-            </div>
-        </div>
+    <!-- AREA KERJA 2 KOLOM -->
+    <div class="dd-main-grid">
 
-        <div class="dd-ring-row">
-            <div class="dd-ring" style="background: conic-gradient(#ef5b7d 0% <?php echo $rasio_kumpul; ?>%, #eef1f6 <?php echo $rasio_kumpul; ?>% 100%);">
-                <div class="dd-ring-in"><?php echo $rasio_kumpul; ?>%</div>
-            </div>
-            <div class="dd-ring-info">
-                <p><strong><?php echo $total_kumpul; ?></strong> dari <strong><?php echo $target_kumpul; ?></strong> slot tugas telah dikumpulkan oleh mahasiswa.</p>
-                <a class="dd-link" href="<?php echo BASE; ?>/dosen/nilai.php">Lihat Detail Penilaian &rsaquo;</a>
-            </div>
-        </div>
-
-        <div class="dd-mini-grid">
-            <div class="dd-mini-item">
-                <span class="dd-mini-ic ic-green">&#10003;</span>
-                <div class="dd-mini-meta"><small>Tepat Waktu</small><strong><?php echo $tepat_waktu; ?></strong></div>
-            </div>
-            <div class="dd-mini-item">
-                <span class="dd-mini-ic ic-pink">!</span>
-                <div class="dd-mini-meta"><small>Terlambat</small><strong><?php echo $terlambat; ?></strong></div>
-            </div>
-        </div>
-    </div>
-
-</div>
-
-<!-- BARIS 2: GRAFIK BATANG NILAI + ANTREAN KOREKSI -->
-<div class="dd-grid-2">
-
-    <!-- Kartu 4: Bar Chart Rata-rata Nilai per Mata Kuliah -->
-    <div class="dd-card">
-        <div class="dd-card-top">
-            <div>
-                <h2 class="dd-card-title">Rata-rata Nilai per Mata Kuliah</h2>
-                <p class="dd-card-sub">Arahkan kursor pada batang grafik untuk detail kelas</p>
-            </div>
-            <a class="dd-link" href="<?php echo BASE; ?>/dosen/nilai.php">Rekap Nilai &rsaquo;</a>
-        </div>
-
-        <?php if ($total_kelas === 0) { ?>
-            <p class="mut">Belum ada kelas yang diampu.</p>
-        <?php } else { ?>
-            <div class="dd-barchart">
-                <div class="dd-yaxis">
-                    <span>100</span>
-                    <span>75</span>
-                    <span>50</span>
-                    <span>25</span>
-                    <span>0</span>
-                </div>
-                <?php foreach ($kelas_list as $kl) {
-                    $rata  = ($kl['rata_nilai'] !== null) ? round((float) $kl['rata_nilai'], 1) : 0;
-                    $t_bar = max(3, min(100, round($rata)));
-                    $lbl_v = ($kl['rata_nilai'] !== null) ? number_format($rata, 1) : '-';
-                ?>
-                    <div class="dd-bar-col">
-                        <span class="dd-bar-val"><?php echo $lbl_v; ?></span>
-                        <div class="dd-bar-fill" style="height: <?php echo $t_bar; ?>%;">
-                            <div class="dd-tooltip">
-                                <strong><?php echo e($kl['nama']); ?></strong><br />
-                                Rata-rata: <?php echo $lbl_v; ?> / 100<br />
-                                Dinilai: <?php echo (int) $kl['jml_nilai_kelas']; ?> tugas
-                            </div>
-                        </div>
-                        <span class="dd-bar-lbl" title="<?php echo e($kl['nama']); ?>"><?php echo e($kl['kode']); ?></span>
-                    </div>
-                <?php } ?>
-            </div>
-
-            <div class="dd-summary-2">
-                <div class="dd-sum-box">
-                    <span class="dd-mini-ic ic-blue">&#9733;</span>
+        <!-- KOLOM KIRI: ANTREAN KOREKSI + SEBARAN NILAI -->
+        <div class="dd-col">
+            <div class="dd-panel">
+                <div class="dd-panel-head">
                     <div>
-                        <small>Rata-rata Keseluruhan</small>
-                        <strong><?php echo $rata_umum; ?> / 100</strong>
+                        <h2>Antrean Koreksi</h2>
+                        <p class="dd-panel-sub">Pengumpulan terbaru yang belum diberi nilai</p>
                     </div>
+                    <a class="dd-more" href="<?php echo BASE; ?>/dosen/nilai.php">Lihat semua &rsaquo;</a>
                 </div>
-                <div class="dd-sum-box">
-                    <span class="dd-mini-ic ic-pink">&#9650;</span>
+
+                <?php if (count($antrean) === 0) { ?>
+                    <div class="dd-empty">Semua tugas yang masuk sudah selesai dinilai.</div>
+                <?php } else { ?>
+                    <table class="dd-table">
+                        <tr>
+                            <th>Mahasiswa</th>
+                            <th>Kelas</th>
+                            <th>Tugas</th>
+                            <th>Dikumpulkan</th>
+                            <th></th>
+                        </tr>
+                        <?php foreach ($antrean as $a) {
+                            $url = BASE . '/dosen/nilai.php?k=' . (int) $a['kelas_id'] . '&amp;w=' . (int) $a['week'] . '&amp;t=' . (int) $a['tugas_id'];
+                        ?>
+                            <tr>
+                                <td>
+                                    <span class="dd-cell-main"><?php echo e($a['nama_mhs']); ?></span>
+                                    <span class="dd-cell-sub"><?php echo e($a['npm']); ?></span>
+                                </td>
+                                <td><span class="dd-code"><?php echo e($a['kode_kelas']); ?></span></td>
+                                <td>
+                                    <span class="dd-cell-main"><?php echo e($a['judul_tugas']); ?></span>
+                                    <span class="dd-cell-sub">Week <?php echo (int) $a['week']; ?></span>
+                                </td>
+                                <td><span class="dd-cell-sub"><?php echo e(date('j M, H:i', strtotime($a['waktu']))); ?></span></td>
+                                <td style="text-align:right;"><a class="dd-btn-xs" href="<?php echo $url; ?>">Nilai</a></td>
+                            </tr>
+                        <?php } ?>
+                    </table>
+                <?php } ?>
+            </div>
+
+            <div class="dd-panel">
+                <div class="dd-panel-head">
                     <div>
-                        <small>Kelas Tertinggi</small>
-                        <strong><?php echo e($mk_tertinggi); ?></strong>
+                        <h2>Rata-rata Nilai per Mata Kuliah</h2>
+                        <p class="dd-panel-sub">Skala 0 &ndash; 100 berdasarkan tugas yang sudah dinilai</p>
+                    </div>
+                    <a class="dd-more" href="<?php echo BASE; ?>/dosen/nilai.php">Rekap nilai &rsaquo;</a>
+                </div>
+
+                <?php if ($total_kelas === 0) { ?>
+                    <div class="dd-empty">Belum ada kelas yang diampu.</div>
+                <?php } else { ?>
+                    <div class="dd-chart">
+                        <div class="dd-axis">
+                            <span>100</span>
+                            <span>75</span>
+                            <span>50</span>
+                            <span>25</span>
+                            <span>0</span>
+                        </div>
+                        <?php foreach ($kelas_list as $kl) {
+                            $ada   = ($kl['rata_nilai'] !== null);
+                            $rata  = $ada ? round((float) $kl['rata_nilai'], 1) : 0;
+                            $t_bar = $ada ? max(4, min(100, round($rata))) : 2;
+                            $lbl_v = $ada ? number_format($rata, 1) : '-';
+                        ?>
+                            <div class="dd-bar-col">
+                                <span class="dd-bar-num"><?php echo $lbl_v; ?></span>
+                                <div class="dd-bar<?php echo $ada ? '' : ' is-empty'; ?>" style="height: <?php echo $t_bar; ?>%;">
+                                    <div class="dd-tip">
+                                        <strong><?php echo e($kl['nama']); ?></strong><br />
+                                        Rata-rata: <?php echo $lbl_v; ?> / 100<br />
+                                        Sudah dinilai: <?php echo (int) $kl['jml_nilai_kelas']; ?> tugas
+                                    </div>
+                                </div>
+                            </div>
+                        <?php } ?>
+                    </div>
+                    <div class="dd-chart-labels">
+                        <?php foreach ($kelas_list as $kl) { ?>
+                            <span title="<?php echo e($kl['nama']); ?>"><?php echo e($kl['kode']); ?></span>
+                        <?php } ?>
+                    </div>
+
+                    <div class="dd-chart-foot">
+                        <span>Rata-rata keseluruhan: <strong><?php echo $rata_umum; ?> / 100</strong></span>
+                        <span>Nilai tertinggi: <strong><?php echo e($mk_tertinggi); ?></strong></span>
+                    </div>
+                <?php } ?>
+            </div>
+        </div>
+
+        <!-- KOLOM KANAN: STATUS PENILAIAN + PROGRES MATERI + DEADLINE -->
+        <div class="dd-col">
+            <div class="dd-panel">
+                <div class="dd-panel-head">
+                    <div>
+                        <h2>Ringkasan Pengumpulan</h2>
+                    </div>
+                </div>
+
+                <div class="dd-metric-block">
+                    <div class="dd-metric-row">
+                        <span>Progres Penilaian</span>
+                        <strong><?php echo $persen_dinilai; ?>%</strong>
+                    </div>
+                    <div class="dd-track">
+                        <div class="dd-fill-navy" style="width: <?php echo $persen_dinilai; ?>%;"></div>
+                    </div>
+                    <div class="dd-legend">
+                        <span><i class="dd-dot" style="background:#1b365d;"></i>Sudah dinilai: <?php echo $sudah_dinilai; ?></span>
+                        <span><i class="dd-dot" style="background:#e9edf3;"></i>Belum: <?php echo $belum_dinilai; ?></span>
+                    </div>
+                </div>
+
+                <div class="dd-metric-block">
+                    <div class="dd-metric-row">
+                        <span>Partisipasi Kumpul</span>
+                        <strong><?php echo $rasio_kumpul; ?>%</strong>
+                    </div>
+                    <div class="dd-track">
+                        <div class="dd-fill-gold" style="width: <?php echo $rasio_kumpul; ?>%;"></div>
+                    </div>
+                    <div class="dd-legend">
+                        <span>Terkumpul: <?php echo $total_kumpul; ?> dari <?php echo $target_kumpul; ?> slot</span>
+                    </div>
+                </div>
+
+                <div class="dd-metric-block">
+                    <div class="dd-metric-row">
+                        <span>Ketepatan Waktu</span>
+                        <strong><?php echo $persen_tepat; ?>%</strong>
+                    </div>
+                    <div class="dd-track">
+                        <div class="dd-fill-green" style="width: <?php echo $persen_tepat; ?>%;"></div>
+                    </div>
+                    <div class="dd-legend">
+                        <span><i class="dd-dot" style="background:#1f7a53;"></i>Tepat waktu: <?php echo $tepat_waktu; ?></span>
+                        <span>Terlambat: <?php echo $terlambat; ?></span>
                     </div>
                 </div>
             </div>
-        <?php } ?>
-    </div>
 
-    <!-- Kartu 5: Antrean Koreksi Cepat -->
-    <div class="dd-card">
-        <div class="dd-card-top">
-            <div>
-                <h2 class="dd-card-title">Antrean Koreksi Cepat</h2>
-                <p class="dd-card-sub"><?php echo $belum_dinilai; ?> pengumpulan menunggu nilai</p>
-            </div>
-            <a class="dd-link" href="<?php echo BASE; ?>/dosen/nilai.php">Semua &rsaquo;</a>
-        </div>
-
-        <?php if (count($antrean) === 0) { ?>
-            <div style="text-align:center;padding:30px 10px;">
-                <span class="dd-mini-ic ic-green" style="width:44px;height:44px;font-size:20px;margin-bottom:8px;">&#10003;</span>
-                <p style="margin:6px 0 0;font-weight:600;color:#1e293b;">Semua tugas sudah dinilai!</p>
-                <p class="dd-card-sub">Tidak ada antrean pengumpulan baru saat ini.</p>
-            </div>
-        <?php } else { ?>
-            <ul class="dd-list">
-                <?php
-                for ($i = 0; $i < count($antrean); $i++) {
-                    $a   = $antrean[$i];
-                    $ic  = $warna_badge[$i % count($warna_badge)];
-                    $url = BASE . '/dosen/nilai.php?k=' . (int) $a['kelas_id'] . '&amp;w=' . (int) $a['week'] . '&amp;t=' . (int) $a['tugas_id'];
-                ?>
-                    <li class="dd-list-item">
-                        <div class="dd-list-left">
-                            <span class="dd-mini-ic <?php echo $ic; ?>"><?php echo e(ini($a['nama_mhs'])); ?></span>
-                            <div class="dd-list-text">
-                                <strong><?php echo e($a['nama_mhs']); ?></strong>
-                                <small><?php echo e($a['kode_kelas']); ?> &middot; <?php echo e($a['judul_tugas']); ?></small>
-                            </div>
-                        </div>
-                        <a class="dd-btn-sm" href="<?php echo $url; ?>">Nilai</a>
-                    </li>
-                <?php } ?>
-            </ul>
-        <?php } ?>
-    </div>
-
-</div>
-
-<!-- BARIS 3: PROGRES BACA MATERI + DEADLINE TERDEKAT -->
-<div class="dd-grid-2-eq">
-
-    <!-- Kartu 6: Progres Baca Materi per Kelas -->
-    <div class="dd-card">
-        <div class="dd-card-top">
-            <div>
-                <h2 class="dd-card-title">Progres Baca Materi per Kelas</h2>
-                <p class="dd-card-sub">Persentase mahasiswa yang menandai materi selesai</p>
-            </div>
-        </div>
-
-        <?php if ($total_kelas === 0) { ?>
-            <p class="mut">Belum ada kelas untuk ditampilkan.</p>
-        <?php } else {
-            for ($i = 0; $i < count($kelas_list); $i++) {
-                $kl     = $kelas_list[$i];
-                $target = (int) $kl['jml_mhs'] * (int) $kl['jml_materi'];
-                $pct    = ($target > 0) ? min(100, round(((int) $kl['jml_baca'] / $target) * 100)) : 0;
-                $barCls = ($i % 2 === 1) ? 'dd-prog-bar is-blue' : 'dd-prog-bar';
-        ?>
-            <div class="dd-prog-item">
-                <div class="dd-prog-head">
-                    <a href="<?php echo BASE . '/dosen/kelas.php?id=' . (int) $kl['id']; ?>">
-                        <?php echo e($kl['nama']); ?> <small class="mut">(<?php echo e($kl['kode']); ?>)</small>
-                    </a>
-                    <span><?php echo $pct; ?>%</span>
+            <div class="dd-panel">
+                <div class="dd-panel-head">
+                    <div>
+                        <h2>Progres Baca Materi</h2>
+                        <p class="dd-panel-sub">Berdasarkan tanda selesai mahasiswa</p>
+                    </div>
                 </div>
-                <div class="dd-prog-track">
-                    <div class="<?php echo $barCls; ?>" style="width: <?php echo $pct; ?>%;"></div>
-                </div>
-            </div>
-        <?php }
-        } ?>
-    </div>
 
-    <!-- Kartu 7: Monitor Deadline Tugas -->
-    <div class="dd-card">
-        <div class="dd-card-top">
-            <div>
-                <h2 class="dd-card-title">Deadline Tugas Terbaru</h2>
-                <p class="dd-card-sub">Pantau ketercapaian pengumpulan tiap tugas</p>
+                <?php if ($total_kelas === 0) { ?>
+                    <div class="dd-empty">Belum ada kelas aktif.</div>
+                <?php } else { ?>
+                    <div class="dd-prog-list">
+                        <?php foreach ($kelas_list as $kl) {
+                            $target = (int) $kl['jml_mhs'] * (int) $kl['jml_materi'];
+                            $pct    = ($target > 0) ? min(100, round(((int) $kl['jml_baca'] / $target) * 100)) : 0;
+                        ?>
+                            <div>
+                                <div class="dd-prog-top">
+                                    <a href="<?php echo BASE . '/dosen/kelas.php?id=' . (int) $kl['id']; ?>">
+                                        <?php echo e($kl['nama']); ?> <small class="mut">(<?php echo e($kl['kode']); ?>)</small>
+                                    </a>
+                                    <span><?php echo $pct; ?>%</span>
+                                </div>
+                                <div class="dd-track">
+                                    <div class="dd-fill-navy" style="width: <?php echo $pct; ?>%;"></div>
+                                </div>
+                            </div>
+                        <?php } ?>
+                    </div>
+                <?php } ?>
             </div>
-            <a class="dd-link" href="<?php echo BASE; ?>/dosen/kelas.php">Kelola Week &rsaquo;</a>
+
+            <div class="dd-panel">
+                <div class="dd-panel-head">
+                    <div>
+                        <h2>Jadwal Deadline Tugas</h2>
+                    </div>
+                    <a class="dd-more" href="<?php echo BASE; ?>/dosen/kelas.php">Kelola &rsaquo;</a>
+                </div>
+
+                <?php if (count($deadlines) === 0) { ?>
+                    <div class="dd-empty">Belum ada tugas yang dibuat.</div>
+                <?php } else { ?>
+                    <ul class="dd-dl-list">
+                        <?php foreach ($deadlines as $dl) {
+                            $lewat = strtotime($dl['deadline']) < time();
+                            $url_n = BASE . '/dosen/nilai.php?k=' . (int) $dl['kelas_id'] . '&amp;w=' . (int) $dl['week'] . '&amp;t=' . (int) $dl['id'];
+                        ?>
+                            <li class="dd-dl-item">
+                                <div>
+                                    <a class="dd-dl-title" href="<?php echo $url_n; ?>"><?php echo e($dl['judul']); ?></a>
+                                    <span class="dd-dl-sub<?php echo $lewat ? ' is-late' : ''; ?>">
+                                        <?php echo e($dl['kode_kelas']); ?> &middot; Week <?php echo (int) $dl['week']; ?> &middot; <?php echo e(hari($dl['deadline']) . ', ' . date('H:i', strtotime($dl['deadline']))); ?>
+                                    </span>
+                                </div>
+                                <span class="dd-count-pill"><?php echo (int) $dl['jml_kumpul'] . '/' . (int) $dl['jml_mhs']; ?></span>
+                            </li>
+                        <?php } ?>
+                    </ul>
+                <?php } ?>
+            </div>
         </div>
 
-        <?php if (count($deadlines) === 0) { ?>
-            <p class="mut">Belum ada tugas yang dibuat.</p>
-        <?php } else { ?>
-            <ul class="dd-list">
-                <?php
-                for ($i = 0; $i < count($deadlines); $i++) {
-                    $dl    = $deadlines[$i];
-                    $lewat = strtotime($dl['deadline']) < time();
-                    $ic    = $lewat ? 'ic-pink' : 'ic-blue';
-                    $url_n = BASE . '/dosen/nilai.php?k=' . (int) $dl['kelas_id'] . '&amp;w=' . (int) $dl['week'] . '&amp;t=' . (int) $dl['id'];
-                ?>
-                    <li class="dd-list-item">
-                        <div class="dd-list-left">
-                            <span class="dd-mini-ic <?php echo $ic; ?>">W<?php echo (int) $dl['week']; ?></span>
-                            <div class="dd-list-text">
-                                <strong><?php echo e($dl['judul']); ?></strong>
-                                <small><?php echo e($dl['kode_kelas']); ?> &middot; <?php echo e(hari($dl['deadline']) . ', ' . date('H:i', strtotime($dl['deadline']))); ?></small>
-                            </div>
-                        </div>
-                        <a class="dd-link" href="<?php echo $url_n; ?>"><?php echo (int) $dl['jml_kumpul'] . '/' . (int) $dl['jml_mhs']; ?> &rsaquo;</a>
-                    </li>
-                <?php } ?>
-            </ul>
-        <?php } ?>
     </div>
-
 </div>
 
 <?php

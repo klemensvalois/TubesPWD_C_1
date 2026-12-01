@@ -1,278 +1,254 @@
-/* ===== DASHBOARD DOSEN (BENTO ANALYTICS) ===== */
-.dd-head {
+/* ===== DASHBOARD DOSEN — INSTITUTIONAL CLEAN UI ===== */
+.dd-wrap {
+    width: 100%;
+    max-width: none;
+    color: #18202c;
+}
+
+/* Header ringkas */
+.dd-top {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-end;
     flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 18px;
+    gap: 14px;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #dfe3ea;
 }
-.dd-head h1 {
+.dd-top h1 {
     margin: 0;
-    font-size: 22px;
-    color: #1e293b;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #111827;
 }
-.dd-head-sub {
-    margin: 3px 0 0;
+.dd-meta {
+    margin: 4px 0 0;
     font-size: 13px;
-    color: #64748b;
+    color: #5c6675;
 }
-.dd-sem-badge {
-    background: #ef5b7d;
-    color: #ffffff;
-    padding: 8px 14px;
-    border-radius: 10px;
-    font-size: 12px;
+.dd-meta strong {
+    color: #1b365d;
     font-weight: 600;
-    box-shadow: 0 4px 12px rgba(239, 91, 125, 0.25);
 }
-.dd-sem-badge small {
-    display: block;
-    font-size: 10px;
-    font-weight: 400;
-    opacity: 0.9;
+.dd-actions {
+    display: flex;
+    gap: 8px;
 }
-
-/* Grid Bento */
-.dd-grid-3 {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    margin-bottom: 16px;
-}
-.dd-grid-2 {
-    display: grid;
-    grid-template-columns: 1.45fr 1fr;
-    gap: 16px;
-    margin-bottom: 16px;
-}
-.dd-grid-2-eq {
-    display: grid;
-    grid-template-columns: 1.15fr 1fr;
-    gap: 16px;
-}
-
-/* Kartu Putih */
-.dd-card {
+.dd-btn {
+    display: inline-block;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 6px;
+    text-decoration: none;
+    border: 1px solid #cbd3df;
     background: #ffffff;
-    border: 1px solid #eef1f6;
-    border-radius: 14px;
-    padding: 18px 20px;
-    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+    color: #1b365d;
+    transition: background 0.15s, border-color 0.15s;
 }
-.dd-card-top {
+.dd-btn:hover {
+    background: #f3f5f8;
+    border-color: #aeb9c9;
+}
+.dd-btn-primary {
+    background: #1b365d;
+    border-color: #1b365d;
+    color: #ffffff;
+}
+.dd-btn-primary:hover {
+    background: #142947;
+    border-color: #142947;
+}
+
+/* Strip KPI menyatu (1 blok bersekat) */
+.dd-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: #ffffff;
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+    margin-bottom: 18px;
+    overflow: hidden;
+}
+.dd-kpi {
+    padding: 16px 20px;
+    border-right: 1px solid #e9edf3;
+}
+.dd-kpi:last-child {
+    border-right: 0;
+}
+.dd-kpi-lbl {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #5c6675;
+    margin-bottom: 6px;
+}
+.dd-kpi-val {
+    display: block;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #111827;
+    font-variant-numeric: tabular-nums;
+}
+.dd-kpi-val.is-alert {
+    color: #b83232;
+}
+.dd-kpi-sub {
+    display: block;
+    margin-top: 5px;
+    font-size: 11px;
+    color: #7c8696;
+}
+
+/* Grid utama asimetris */
+.dd-main-grid {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 18px;
+    align-items: start;
+}
+.dd-col {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+/* Panel datar & rapi */
+.dd-panel {
+    background: #ffffff;
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+    padding: 18px 20px;
+}
+.dd-panel-head {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: baseline;
     gap: 10px;
     margin-bottom: 14px;
 }
-.dd-card-title {
+.dd-panel-head h2 {
+    margin: 0;
     font-size: 14px;
     font-weight: 700;
-    color: #1e293b;
-    margin: 0;
+    color: #111827;
 }
-.dd-card-sub {
-    font-size: 11px;
-    color: #94a3b8;
+.dd-panel-sub {
+    font-size: 12px;
+    color: #6b7280;
     margin: 2px 0 0;
 }
-.dd-link {
+.dd-more {
     font-size: 12px;
     font-weight: 600;
-    color: #ef5b7d;
+    color: #1b365d;
     text-decoration: none;
     white-space: nowrap;
 }
-.dd-link:hover {
+.dd-more:hover {
     text-decoration: underline;
 }
 
-/* Kartu 1: KPI Besar + Mini Grid */
-.dd-big-num {
-    text-align: center;
-    padding: 8px 0 14px;
-}
-.dd-big-num strong {
-    display: block;
-    font-size: 36px;
-    line-height: 1.1;
-    color: #0f172a;
-}
-.dd-big-num span {
-    font-size: 12px;
-    color: #2bbf8a;
-    font-weight: 600;
-}
-.dd-mini-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    padding-top: 12px;
-    border-top: 1px solid #f1f5f9;
-}
-.dd-mini-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: #f8fafc;
-    padding: 8px 10px;
-    border-radius: 10px;
-}
-.dd-mini-ic {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+/* Tabel Antrean Koreksi */
+.dd-table {
+    width: 100%;
+    border-collapse: collapse;
     font-size: 13px;
-    font-weight: 700;
-    flex-shrink: 0;
 }
-.ic-blue   { background: #e8f1ff; color: #4f8ef7; }
-.ic-pink   { background: #fdebf0; color: #ef5b7d; }
-.ic-amber  { background: #fef5e3; color: #e59a1a; }
-.ic-purple { background: #f2ecfe; color: #8b5cf6; }
-.ic-green  { background: #e6f9f2; color: #1ea874; }
-
-.dd-mini-meta small {
-    display: block;
-    font-size: 10px;
-    color: #64748b;
-}
-.dd-mini-meta strong {
-    font-size: 14px;
-    color: #0f172a;
-}
-
-/* Kartu 2: Donut Chart */
-.dd-donut-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    margin: 6px 0 14px;
-}
-.dd-donut {
-    width: 118px;
-    height: 118px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    flex-shrink: 0;
-}
-.dd-donut-hole {
-    width: 68px;
-    height: 68px;
-    border-radius: 50%;
-    background: #ffffff;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-}
-.dd-donut-hole strong {
-    font-size: 16px;
-    color: #0f172a;
-    line-height: 1.1;
-}
-.dd-donut-hole small {
-    font-size: 10px;
-    color: #94a3b8;
-}
-.dd-pct-tag {
-    font-size: 12px;
-    font-weight: 700;
-    color: #334155;
-}
-.dd-legend-2 {
-    display: flex;
-    justify-content: space-around;
-    border-top: 1px solid #f1f5f9;
-    padding-top: 12px;
-    text-align: center;
-}
-.dd-legend-2 strong {
-    display: block;
-    font-size: 18px;
-    color: #0f172a;
-}
-.dd-legend-2 small {
+.dd-table th {
+    text-align: left;
     font-size: 11px;
-    color: #64748b;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7280;
+    padding: 0 8px 10px 0;
+    border-bottom: 1px solid #e5e9f0;
 }
-.dd-dot {
+.dd-table td {
+    padding: 11px 8px 11px 0;
+    border-bottom: 1px solid #f0f2f6;
+    vertical-align: middle;
+}
+.dd-table tr:last-child td {
+    border-bottom: 0;
+    padding-bottom: 2px;
+}
+.dd-cell-main {
+    display: block;
+    font-weight: 600;
+    color: #18202c;
+}
+.dd-cell-sub {
+    display: block;
+    font-size: 11px;
+    color: #6b7280;
+    margin-top: 1px;
+}
+.dd-code {
     display: inline-block;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    margin-right: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #1b365d;
+    background: #eef2f7;
+    padding: 2px 7px;
+    border-radius: 4px;
 }
-
-/* Kartu 3: Progress Ring */
-.dd-ring-row {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin: 8px 0 14px;
-}
-.dd-ring {
-    width: 96px;
-    height: 96px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-.dd-ring-in {
-    width: 72px;
-    height: 72px;
-    border-radius: 50%;
-    background: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 18px;
-    font-weight: 700;
-    color: #ef5b7d;
-}
-.dd-ring-info p {
-    margin: 0 0 8px;
+.dd-btn-xs {
+    display: inline-block;
+    padding: 4px 10px;
     font-size: 12px;
-    line-height: 1.5;
-    color: #475569;
+    font-weight: 600;
+    color: #1b365d;
+    background: #ffffff;
+    border: 1px solid #cbd3df;
+    border-radius: 5px;
+    text-decoration: none;
+}
+.dd-btn-xs:hover {
+    background: #1b365d;
+    border-color: #1b365d;
+    color: #ffffff;
+}
+.dd-empty {
+    margin: 6px 0 2px;
+    padding: 14px;
+    background: #f7f8fa;
+    border: 1px dashed #d5dce6;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #5c6675;
 }
 
-/* Kartu 4: Vertical Bar Chart + Dark Tooltip */
-.dd-barchart {
+/* Grafik Batang Minimalis */
+.dd-chart {
     display: flex;
     align-items: flex-end;
-    gap: 14px;
-    height: 195px;
-    padding: 24px 10px 8px 34px;
+    gap: 16px;
+    height: 185px;
+    padding: 22px 8px 0 32px;
     position: relative;
-    border-bottom: 1px solid #e2e8f0;
-    background-image: linear-gradient(to top, #f1f5f9 1px, transparent 1px);
-    background-size: 100% 38px;
+    border-bottom: 1px solid #d5dce6;
+    background-image: linear-gradient(to top, #f0f2f6 1px, transparent 1px);
+    background-size: 100% 40px;
 }
-.dd-yaxis {
+.dd-axis {
     position: absolute;
     left: 0;
-    top: 20px;
-    bottom: 8px;
-    width: 28px;
+    top: 18px;
+    bottom: 0;
+    width: 24px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     font-size: 10px;
-    color: #94a3b8;
+    color: #8a94a6;
     text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 .dd-bar-col {
     flex: 1;
@@ -283,178 +259,216 @@
     align-items: center;
     position: relative;
 }
-.dd-bar-fill {
-    width: 34px;
+.dd-bar-num {
+    font-size: 11px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 5px;
+    font-variant-numeric: tabular-nums;
+}
+.dd-bar {
+    width: 32px;
     max-width: 100%;
-    background: linear-gradient(180deg, #5b93ff 0%, #4f8ef7 100%);
-    border-radius: 6px 6px 0 0;
+    background: #1b365d;
+    border-radius: 3px 3px 0 0;
     position: relative;
-    transition: opacity 0.2s;
-    cursor: pointer;
-    min-height: 4px;
+    min-height: 3px;
+    cursor: default;
 }
-.dd-bar-fill:hover {
-    opacity: 0.88;
+.dd-bar:hover {
+    background: #e69116;
 }
-.dd-bar-val {
-    font-size: 11px;
-    font-weight: 700;
-    color: #334155;
-    margin-bottom: 4px;
+.dd-bar.is-empty {
+    background: #dbe1ea;
 }
-.dd-bar-lbl {
-    margin-top: 8px;
-    font-size: 11px;
-    color: #64748b;
-    text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 90px;
-}
-.dd-tooltip {
+.dd-tip {
     display: none;
     position: absolute;
     bottom: 100%;
     left: 50%;
     transform: translateX(-50%);
     margin-bottom: 8px;
-    background: #1e293b;
+    background: #18202c;
     color: #ffffff;
-    padding: 8px 10px;
-    border-radius: 8px;
+    padding: 7px 10px;
+    border-radius: 5px;
     font-size: 11px;
-    line-height: 1.4;
+    line-height: 1.45;
     white-space: nowrap;
     z-index: 10;
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
 }
-.dd-bar-fill:hover .dd-tooltip {
+.dd-bar:hover .dd-tip {
     display: block;
 }
-.dd-summary-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 14px;
-}
-.dd-sum-box {
-    background: #f8fafc;
-    border-radius: 10px;
-    padding: 10px 12px;
+.dd-chart-labels {
     display: flex;
-    align-items: center;
-    gap: 10px;
+    gap: 16px;
+    padding: 8px 8px 0 32px;
 }
-.dd-sum-box small {
-    display: block;
+.dd-chart-labels span {
+    flex: 1;
+    text-align: center;
     font-size: 11px;
-    color: #64748b;
-}
-.dd-sum-box strong {
-    font-size: 16px;
-    color: #0f172a;
-}
-
-/* Kartu 5: List Antrean Koreksi */
-.dd-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-.dd-list-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 10px 0;
-    border-bottom: 1px solid #f1f5f9;
-}
-.dd-list-item:last-child {
-    border-bottom: 0;
-    padding-bottom: 0;
-}
-.dd-list-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-.dd-list-text {
-    min-width: 0;
-}
-.dd-list-text strong {
-    display: block;
-    font-size: 13px;
-    color: #1e293b;
+    font-weight: 600;
+    color: #4b5563;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.dd-list-text small {
-    display: block;
-    font-size: 11px;
-    color: #64748b;
+.dd-chart-foot {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #f0f2f6;
+    font-size: 12px;
+    color: #5c6675;
 }
-.dd-btn-sm {
-    display: inline-block;
-    background: #4f8ef7;
-    color: #ffffff;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 5px 10px;
-    border-radius: 7px;
-    text-decoration: none;
-    white-space: nowrap;
-}
-.dd-btn-sm:hover {
-    background: #3b7be5;
+.dd-chart-foot strong {
+    color: #111827;
 }
 
-/* Kartu 6: Horizontal Progress Bar (Progres Baca Materi) */
-.dd-prog-item {
-    margin-bottom: 14px;
+/* Stacked Bar Status Penilaian & Pengumpulan */
+.dd-metric-block {
+    margin-bottom: 16px;
 }
-.dd-prog-item:last-child {
+.dd-metric-block:last-child {
     margin-bottom: 0;
 }
-.dd-prog-head {
+.dd-metric-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+.dd-metric-row span {
+    color: #374151;
+    font-weight: 600;
+}
+.dd-metric-row strong {
+    color: #111827;
+    font-variant-numeric: tabular-nums;
+}
+.dd-track {
+    width: 100%;
+    height: 8px;
+    background: #e9edf3;
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+}
+.dd-fill-navy {
+    height: 100%;
+    background: #1b365d;
+}
+.dd-fill-gold {
+    height: 100%;
+    background: #e69116;
+}
+.dd-fill-green {
+    height: 100%;
+    background: #1f7a53;
+}
+.dd-legend {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 11px;
+    color: #6b7280;
+    font-variant-numeric: tabular-nums;
+}
+.dd-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    margin-right: 5px;
+    vertical-align: middle;
+}
+
+/* Progres Baca Materi & Daftar Deadline */
+.dd-prog-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.dd-prog-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+.dd-prog-top a {
+    font-weight: 600;
+    color: #18202c;
+    text-decoration: none;
+}
+.dd-prog-top a:hover {
+    color: #1b365d;
+    text-decoration: underline;
+}
+.dd-prog-top span {
+    font-weight: 600;
+    color: #4b5563;
+    font-variant-numeric: tabular-nums;
+}
+
+.dd-dl-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.dd-dl-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 12px;
-    margin-bottom: 6px;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid #f0f2f6;
 }
-.dd-prog-head a {
+.dd-dl-item:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+.dd-dl-title {
+    display: block;
+    font-size: 13px;
     font-weight: 600;
-    color: #1e293b;
+    color: #18202c;
     text-decoration: none;
 }
-.dd-prog-head a:hover {
-    color: #4f8ef7;
+.dd-dl-title:hover {
+    color: #1b365d;
+    text-decoration: underline;
 }
-.dd-prog-head span {
-    font-weight: 700;
-    color: #475569;
+.dd-dl-sub {
+    display: block;
+    font-size: 11px;
+    color: #6b7280;
+    margin-top: 2px;
 }
-.dd-prog-track {
-    width: 100%;
-    height: 8px;
-    background: #f1f5f9;
-    border-radius: 99px;
-    overflow: hidden;
+.dd-dl-sub.is-late {
+    color: #b83232;
 }
-.dd-prog-bar {
-    height: 100%;
-    border-radius: 99px;
-    background: linear-gradient(90deg, #ef5b7d 0%, #f5829c 100%);
-}
-.dd-prog-bar.is-blue {
-    background: linear-gradient(90deg, #4f8ef7 0%, #73a8ff 100%);
+.dd-count-pill {
+    font-size: 11px;
+    font-weight: 600;
+    color: #374151;
+    background: #f3f5f8;
+    border: 1px solid #e2e6ed;
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
-/* Responsif Layar Kecil */
-@media (max-width: 1080px) {
-    .dd-grid-3 { grid-template-columns: 1fr; }
-    .dd-grid-2, .dd-grid-2-eq { grid-template-columns: 1fr; }
+@media (max-width: 1024px) {
+    .dd-kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .dd-kpi:nth-child(2) { border-right: 0; }
+    .dd-kpi:nth-child(1), .dd-kpi:nth-child(2) { border-bottom: 1px solid #e9edf3; }
+    .dd-main-grid { grid-template-columns: 1fr; }
 }
