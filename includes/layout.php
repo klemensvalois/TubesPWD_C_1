@@ -214,19 +214,22 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     echo '<title>' . e($title) . ' - LMS</title>';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/variables.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/reset.css" />';
-    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/sidebar.css" />';
+    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/sidebar.css?v=' . time() . '" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/topbar.css?v=' . time() . '" />';
-    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/dashboard.css" />';
-    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css" />';
+    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/dashboard.css?v=' . time() . '" />';
+    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css?v=' . time() . '" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/table-badges.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/modal.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/stats.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/profile.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/blog.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/auth.css" />';
+<<<<<<< HEAD
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css?v=' . time() . '" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/dashboard.css?v=' . time() . '" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css?v=' . time() . '" />';
+=======
+>>>>>>> 56f6deaa60a2c21c46975cb830fac5e811af16ed
     $n_css = count($extraCss);
     for ($i = 0; $i < $n_css; $i++) {
         echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/' . e($extraCss[$i]) . '" />';
@@ -270,7 +273,7 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     echo '<main class="main">';
     $activeIconKey = basename(parse_url($active, PHP_URL_PATH));
 
-    echo '<header class="topbar">';
+    echo '<header class="topbar" data-active="' . e($active) . '">';
     echo '<div class="tb-active">';
     if ($icon !== '') {
         echo '<i class="tb-active-ico" data-icon="' . e($activeIconKey) . '">' . $icon . '</i>';
