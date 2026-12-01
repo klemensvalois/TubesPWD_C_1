@@ -96,8 +96,8 @@ function menu($role)
         $menu['mahasiswa/grades.php'] = ['Grades', '&#9780;'];
     }
 
-    $menu['blog.php']      = ['Blog', '&#9998;'];
-    $menu['social.php']    = ['Social', '&#9741;'];
+    $menu['blog.php']    = ['Blog', '&#9998;'];
+    $menu['social.php']  = ['Social', '&#9741;'];
     $menu['panduan.php'] = ['Panduan', '&#9432;'];
     return $menu;
 }
@@ -224,12 +224,6 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/profile.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/blog.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/auth.css" />';
-<<<<<<< HEAD
-    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css?v=' . time() . '" />';
-    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/dashboard.css?v=' . time() . '" />';
-    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css?v=' . time() . '" />';
-=======
->>>>>>> 56f6deaa60a2c21c46975cb830fac5e811af16ed
     $n_css = count($extraCss);
     for ($i = 0; $i < $n_css; $i++) {
         echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/' . e($extraCss[$i]) . '" />';
