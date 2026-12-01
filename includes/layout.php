@@ -23,6 +23,54 @@ function hari($datetime)
     return $hari . ', ' . $tgl . ' ' . $bulan . ' ' . $tahun;
 }
 
+/* ===== Notifikasi tanggapan laporan ===== */
+function nomor_id_user($user)
+{
+    if (empty($user['id'])) {
+        return '';
+    }
+    try {
+        if ($user['role'] === 'mahasiswa') {
+            return (string) q("SELECT npm FROM lms_mahasiswa.mahasiswa WHERE id=?", [(int) $user['id']])->fetchColumn();
+        }
+        if ($user['role'] === 'dosen') {
+            return (string) q("SELECT npp FROM lms_dosen.dosen WHERE id=?", [(int) $user['id']])->fetchColumn();
+        }
+    } catch (Throwable $e) {
+    }
+    return '';
+}
+
+function jumlah_tanggapan_baru($nomor_id, $role)
+{
+    if ($nomor_id === '') {
+        return 0;
+    }
+    try {
+        return (int) q(
+            "SELECT COUNT(*) FROM lms_admin.laporan
+             WHERE nomor_id=? AND pelapor_role=? AND tanggapan<>'' AND dibaca=0",
+            [$nomor_id, $role]
+        )->fetchColumn();
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+function banner_tanggapan($nomor_id, $role)
+{
+    $n = jumlah_tanggapan_baru($nomor_id, $role);
+    if ($n < 1) {
+        return '';
+    }
+    return '<div style="background:#e8f0fe;border:1px solid #b6ccf5;border-left:4px solid #1967d2;'
+         . 'border-radius:10px;padding:12px 16px;margin-bottom:18px;color:#174ea6">'
+         . 'Admin sudah menanggapi laporan kamu (<strong>' . $n . ' tanggapan baru</strong>). '
+         . '<a href="' . BASE . '/panduan.php#laporan-saya" style="color:#174ea6;font-weight:700">Lihat tanggapan</a>'
+         . '</div>';
+}
+/* ======================================== */
+
 function menu($role)
 {
     if ($role === 'admin') {
@@ -31,7 +79,7 @@ function menu($role)
             'admin/akun.php?t=dosen'     => ['Teachers', '&#9776;'],
             'admin/akun.php?t=mahasiswa' => ['Students', '&#9776;'],
             'admin/kelas.php'            => ['Academic', '&#xf19d;'],
-            'admin/laporan.php'          => ['Laporan', '&#9993;'], 
+            'admin/laporan.php'          => ['Laporan', '&#9993;'],
         ];
     }
 
@@ -50,7 +98,7 @@ function menu($role)
 
     $menu['blog.php']      = ['Blog', '&#9998;'];
     $menu['social.php']    = ['Social', '&#9741;'];
-    $menu['panduan.xhtml'] = ['Panduan', '&#9432;'];
+    $menu['panduan.php'] = ['Panduan', '&#9432;'];
     return $menu;
 }
 
@@ -77,6 +125,18 @@ function top($title, $active, $showTitle = true, $extraCss = [])
         } catch (Throwable $e) {
             $unreadSocial = 0;
         }
+    }
+
+    // Notifikasi laporan: admin = laporan baru, dosen/mahasiswa = tanggapan baru
+    $notifLaporan = 0;
+    if ($user['role'] === 'admin') {
+        try {
+            $notifLaporan = (int) q("SELECT COUNT(*) FROM lms_admin.laporan WHERE status='baru'")->fetchColumn();
+        } catch (Throwable $e) {
+            $notifLaporan = 0;
+        }
+    } else {
+        $notifLaporan = jumlah_tanggapan_baru(nomor_id_user($user), $user['role']);
     }
 
     $searchItems = [];
@@ -166,7 +226,7 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/auth.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css?v=' . time() . '" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/dashboard.css?v=' . time() . '" />';
-echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css?v=' . time() . '" />';
+    echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-buttons.css?v=' . time() . '" />';
     $n_css = count($extraCss);
     for ($i = 0; $i < $n_css; $i++) {
         echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/' . e($extraCss[$i]) . '" />';
@@ -194,6 +254,10 @@ echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/forms-button
             $disp  = $unreadSocial > 0 ? '' : ' style="display:none;"';
             $teks  = $unreadSocial > 99 ? '99+' : $unreadSocial;
             $badge = '<span id="sb-social-badge" class="sb-badge"' . $disp . '>' . e($teks) . '</span>';
+        }
+        if (($url === 'panduan.php' || $url === 'admin/laporan.php') && $notifLaporan > 0) {
+            $teksL = $notifLaporan > 99 ? '99+' : $notifLaporan;
+            $badge = '<span class="sb-badge">' . e($teksL) . '</span>';
         }
         echo '<li><a href="' . BASE . '/' . $url . '"' . $class . ' data-icon="' . e($iconKey) . '"><i data-icon="' . e($iconKey) . '">' . $item[1] . '</i><span>' . $item[0] . '</span>' . $badge . '</a></li>';
     }
