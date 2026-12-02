@@ -20,23 +20,39 @@ function hari($datetime)
     $tgl   = (int) date('j', $t);
     $bulan = $months[(int) date('n', $t)];
     $tahun = date('Y', $t);
+    
     return $hari . ', ' . $tgl . ' ' . $bulan . ' ' . $tahun;
 }
 
-/* ===== Notifikasi tanggapan laporan ===== */
 function nomor_id_user($user)
 {
     if (empty($user['id'])) {
         return '';
     }
+    
+    $conn = db();
     try {
         if ($user['role'] === 'mahasiswa') {
-            return (string) q("SELECT npm FROM lms_mahasiswa.mahasiswa WHERE id=?", [(int) $user['id']])->fetchColumn();
+            $stmt = mysqli_prepare($conn, "SELECT npm FROM lms_mahasiswa.mahasiswa WHERE id = ?");
+            mysqli_stmt_bind_param($stmt, 'i', $user['id']);
+            mysqli_stmt_execute($stmt);
+            $res = mysqli_stmt_get_result($stmt);
+            $row = mysqli_fetch_assoc($res);
+            mysqli_stmt_close($stmt);
+            return $row ? (string) $row['npm'] : '';
         }
+        
         if ($user['role'] === 'dosen') {
-            return (string) q("SELECT npp FROM lms_dosen.dosen WHERE id=?", [(int) $user['id']])->fetchColumn();
+            $stmt = mysqli_prepare($conn, "SELECT npp FROM lms_dosen.dosen WHERE id = ?");
+            mysqli_stmt_bind_param($stmt, 'i', $user['id']);
+            mysqli_stmt_execute($stmt);
+            $res = mysqli_stmt_get_result($stmt);
+            $row = mysqli_fetch_assoc($res);
+            mysqli_stmt_close($stmt);
+            return $row ? (string) $row['npp'] : '';
         }
     } catch (Throwable $e) {
+        return '';
     }
     return '';
 }
@@ -46,12 +62,16 @@ function jumlah_tanggapan_baru($nomor_id, $role)
     if ($nomor_id === '') {
         return 0;
     }
+    
+    $conn = db();
     try {
-        return (int) q(
-            "SELECT COUNT(*) FROM lms_admin.laporan
-             WHERE nomor_id=? AND pelapor_role=? AND tanggapan<>'' AND dibaca=0",
-            [$nomor_id, $role]
-        )->fetchColumn();
+        $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM lms_admin.laporan WHERE nomor_id = ? AND pelapor_role = ? AND tanggapan <> '' AND dibaca = 0");
+        mysqli_stmt_bind_param($stmt, 'ss', $nomor_id, $role);
+        mysqli_stmt_execute($stmt);
+        $res = mysqli_stmt_get_result($stmt);
+        $row = mysqli_fetch_assoc($res);
+        mysqli_stmt_close($stmt);
+        return $row ? (int) $row['total'] : 0;
     } catch (Throwable $e) {
         return 0;
     }
@@ -60,16 +80,17 @@ function jumlah_tanggapan_baru($nomor_id, $role)
 function banner_tanggapan($nomor_id, $role)
 {
     $n = jumlah_tanggapan_baru($nomor_id, $role);
+    
     if ($n < 1) {
         return '';
     }
+    
     return '<div style="background:#e8f0fe;border:1px solid #b6ccf5;border-left:4px solid #1967d2;'
          . 'border-radius:10px;padding:12px 16px;margin-bottom:18px;color:#174ea6">'
          . 'Admin sudah menanggapi laporan kamu (<strong>' . $n . ' tanggapan baru</strong>). '
          . '<a href="' . BASE . '/panduan.php#laporan-saya" style="color:#174ea6;font-weight:700">Lihat tanggapan</a>'
          . '</div>';
 }
-/* ======================================== */
 
 function menu($role)
 {
@@ -83,10 +104,15 @@ function menu($role)
         ];
     }
 
-    $hal_dashboard = ($role === 'dosen') ? 'dosen/dashboard.php' : 'mahasiswa/dashboard.php';
+    if ($role === 'dosen') {
+        $halamanDashboard = 'dosen/dashboard.php';
+    } else {
+        $halamanDashboard = 'mahasiswa/dashboard.php';
+    }
+    
     $menu = [
         'dashboard.php' => ['Home', '&#8962;'],
-        $hal_dashboard  => ['Dashboard', '&#9635;'],
+        $halamanDashboard  => ['Dashboard', '&#9635;'],
         'profile.php'   => ['Profile', '&#9786;'],
     ];
 
@@ -100,39 +126,57 @@ function menu($role)
     $menu['blog.php']    = ['Blog', '&#9998;'];
     $menu['social.php']  = ['Social', '&#9741;'];
     $menu['panduan.php'] = ['Panduan', '&#9432;'];
+    
     return $menu;
 }
 
 function top($title, $active, $showTitle = true, $extraCss = [])
 {
-    $user         = $_SESSION['u'];
-    $menu         = menu($user['role']);
-    $label        = isset($menu[$active][0]) ? $menu[$active][0] : $title;
-    $icon         = isset($menu[$active][1]) ? $menu[$active][1] : '';
-    $sub          = ($user['role'] === 'admin') ? 'Staff IT Universitas Atma Jaya Yogyakarta' : ucfirst($user['role']);
-    $fotoTop      = !empty($user['foto']) ? (BASE . '/uploads/profil/' . e($user['foto'])) : '';
+    $user   = $_SESSION['u'];
+    $menu   = menu($user['role']);
+    $label  = isset($menu[$active][0]) ? $menu[$active][0] : $title;
+    $icon   = isset($menu[$active][1]) ? $menu[$active][1] : '';
+    $conn   = db();
+
+    if ($user['role'] === 'admin') {
+        $sub = 'Staff IT Universitas Atma Jaya Yogyakarta';
+    } else {
+        $sub = ucfirst($user['role']);
+    }
+
+    // --- TAMBAHAN: Cek apakah file fisik foto di topbar ada ---
+    $fotoFisikTop = __DIR__ . '/uploads/profil/' . ($user['foto'] ?? '');
+    if (!empty($user['foto']) && is_file($fotoFisikTop)) {
+        $fotoTop = BASE . '/uploads/profil/' . e($user['foto']);
+    } else {
+        $fotoTop = '';
+    }
+
     $unreadSocial = 0;
 
     if (!empty($user['role']) && !empty($user['id']) && in_array($user['role'], ['dosen', 'mahasiswa'], true)) {
         $myKey = $user['role'] . ':' . (int) $user['id'];
         try {
-            $rowUnread = q(
-                "SELECT COUNT(*) AS total
-                 FROM lms_mahasiswa.messages
-                 WHERE receiver_key = ? AND is_read = 0",
-                [$myKey]
-            )->fetch();
-            $unreadSocial = (int) ($rowUnread['total'] ?? 0);
+            $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM lms_mahasiswa.messages WHERE receiver_key = ? AND is_read = 0");
+            mysqli_stmt_bind_param($stmt, 's', $myKey);
+            mysqli_stmt_execute($stmt);
+            $res = mysqli_stmt_get_result($stmt);
+            $rowUnread = mysqli_fetch_assoc($res);
+            mysqli_stmt_close($stmt);
+            
+            $unreadSocial = $rowUnread ? (int) $rowUnread['total'] : 0;
         } catch (Throwable $e) {
             $unreadSocial = 0;
         }
     }
 
-    // Notifikasi laporan: admin = laporan baru, dosen/mahasiswa = tanggapan baru
     $notifLaporan = 0;
+
     if ($user['role'] === 'admin') {
         try {
-            $notifLaporan = (int) q("SELECT COUNT(*) FROM lms_admin.laporan WHERE status='baru'")->fetchColumn();
+            $res = mysqli_query($conn, "SELECT COUNT(*) AS total FROM lms_admin.laporan WHERE status = 'baru'");
+            $row = mysqli_fetch_assoc($res);
+            $notifLaporan = $row ? (int) $row['total'] : 0;
         } catch (Throwable $e) {
             $notifLaporan = 0;
         }
@@ -151,21 +195,20 @@ function top($title, $active, $showTitle = true, $extraCss = [])
 
     $pageContextItems = [];
     $allowCourseSearch = !in_array($active, ['profile.php', 'dosen/nilai.php', 'mahasiswa/grades.php'], true);
+    
     if ($allowCourseSearch) {
         try {
             if ($user['role'] === 'mahasiswa') {
-                $rowsK = q(
-                    "SELECT k.*
-                     FROM lms_admin.kelas k
-                     JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id
-                     WHERE km.mhs_id = ?
-                     ORDER BY k.id DESC",
-                    [(int) $user['id']]
-                )->fetchAll();
-                foreach ($rowsK as $rk) {
+                $stmt = mysqli_prepare($conn, "SELECT k.* FROM lms_admin.kelas k JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id WHERE km.mhs_id = ? ORDER BY k.id DESC");
+                mysqli_stmt_bind_param($stmt, 'i', $user['id']);
+                mysqli_stmt_execute($stmt);
+                $res = mysqli_stmt_get_result($stmt);
+                
+                while ($rk = mysqli_fetch_assoc($res)) {
                     $namaKelas = $rk['nama'] ?? ($rk['nama_kelas'] ?? ($rk['judul'] ?? 'Mata Kuliah'));
                     $kodeKelas = $rk['kode'] ?? ($rk['kode_mk'] ?? ($rk['semester'] ?? 'Kelas'));
                     $urlKelas  = BASE . '/mahasiswa/kelas.php?id=' . (int) $rk['id'];
+                    
                     $pageContextItems[] = [
                         'group' => 'Mata Kuliah',
                         'label' => (string) $namaKelas,
@@ -173,9 +216,16 @@ function top($title, $active, $showTitle = true, $extraCss = [])
                         'url'   => $urlKelas,
                     ];
                 }
+                mysqli_stmt_close($stmt);
             } elseif ($user['role'] === 'dosen') {
-                $uid     = (int) $user['id'];
-                $allK    = q("SELECT * FROM lms_admin.kelas ORDER BY id DESC")->fetchAll();
+                $uid  = (int) $user['id'];
+                $allK = [];
+                $res  = mysqli_query($conn, "SELECT * FROM lms_admin.kelas ORDER BY id DESC");
+                
+                while ($row = mysqli_fetch_assoc($res)) {
+                    $allK[] = $row;
+                }
+
                 $matched = [];
                 foreach ($allK as $rk) {
                     $dId = $rk['dosen_id'] ?? ($rk['id_dosen'] ?? ($rk['pengajar_id'] ?? ($rk['user_id'] ?? null)));
@@ -183,11 +233,18 @@ function top($title, $active, $showTitle = true, $extraCss = [])
                         $matched[] = $rk;
                     }
                 }
-                $rowsK = !empty($matched) ? $matched : $allK;
+                
+                if (!empty($matched)) {
+                    $rowsK = $matched;
+                } else {
+                    $rowsK = $allK;
+                }
+
                 foreach ($rowsK as $rk) {
                     $namaKelas = $rk['nama'] ?? ($rk['nama_kelas'] ?? ($rk['judul'] ?? 'Mata Kuliah'));
                     $kodeKelas = $rk['kode'] ?? ($rk['kode_mk'] ?? ($rk['semester'] ?? 'Kelas Dosen'));
                     $urlKelas  = BASE . '/dosen/kelas.php?id=' . (int) $rk['id'];
+                    
                     $pageContextItems[] = [
                         'group' => 'Mata Kuliah',
                         'label' => (string) $namaKelas,
@@ -225,40 +282,59 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/profile.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/blog.css" />';
     echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/auth.css" />';
-    $n_css = count($extraCss);
-    for ($i = 0; $i < $n_css; $i++) {
-        echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/' . e($extraCss[$i]) . '" />';
+    
+    foreach ($extraCss as $css) {
+        echo '<link rel="stylesheet" type="text/css" href="' . BASE . '/css/' . e($css) . '" />';
     }
 
     echo '<script type="text/javascript">window.LMS_SEARCH_CFG=' . json_encode($searchConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script>';
 
     echo '</head><body><div class="app">';
-
     echo '<aside class="side">';
     echo '<div class="logo">';
     echo '<img src="' . BASE . '/images/UAJY-LOGOGRAM_-01.png" alt="Logo UAJY" width="36" height="36" />';
     echo '<div><b>UNIVERSITAS<br />ATMA JAYA YOGYAKARTA</b><small>servians in lumine veritatis</small></div>';
     echo '</div>';
     echo '<ul>';
-    $urls = array_keys($menu);
-    $n_m  = count($urls);
-    for ($i = 0; $i < $n_m; $i++) {
-        $url     = $urls[$i];
-        $item    = $menu[$url];
-        $class   = ($url === $active) ? ' class="on"' : '';
+
+    foreach ($menu as $url => $item) {
+        if ($url === $active) {
+            $class = ' class="on"';
+        } else {
+            $class = '';
+        }
+        
         $iconKey = basename(parse_url($url, PHP_URL_PATH));
         $badge   = '';
+        
         if ($url === 'social.php') {
-            $disp  = $unreadSocial > 0 ? '' : ' style="display:none;"';
-            $teks  = $unreadSocial > 99 ? '99+' : $unreadSocial;
+            if ($unreadSocial > 0) {
+                $disp = '';
+            } else {
+                $disp = ' style="display:none;"';
+            }
+            
+            if ($unreadSocial > 99) {
+                $teks = '99+';
+            } else {
+                $teks = $unreadSocial;
+            }
+            
             $badge = '<span id="sb-social-badge" class="sb-badge"' . $disp . '>' . e($teks) . '</span>';
         }
+        
         if (($url === 'panduan.php' || $url === 'admin/laporan.php') && $notifLaporan > 0) {
-            $teksL = $notifLaporan > 99 ? '99+' : $notifLaporan;
+            if ($notifLaporan > 99) {
+                $teksL = '99+';
+            } else {
+                $teksL = $notifLaporan;
+            }
             $badge = '<span class="sb-badge">' . e($teksL) . '</span>';
         }
+        
         echo '<li><a href="' . BASE . '/' . $url . '"' . $class . ' data-icon="' . e($iconKey) . '"><i data-icon="' . e($iconKey) . '">' . $item[1] . '</i><span>' . $item[0] . '</span>' . $badge . '</a></li>';
     }
+
     echo '</ul>';
     echo '<div class="sb-logout-wrap">';
     echo '<a href="' . BASE . '/logout.php" class="sb-logout-btn"><span>Log out</span></a>';
@@ -270,9 +346,11 @@ function top($title, $active, $showTitle = true, $extraCss = [])
 
     echo '<header class="topbar" data-active="' . e($active) . '">';
     echo '<div class="tb-active">';
+    
     if ($icon !== '') {
         echo '<i class="tb-active-ico" data-icon="' . e($activeIconKey) . '">' . $icon . '</i>';
     }
+    
     echo '<span class="tb-active-title">' . e($label) . '</span>';
     echo '<span class="tb-active-sub">/ Overview</span>';
     echo '</div>';
@@ -290,11 +368,13 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     echo '<span class="top-user-name">' . e($user['nama']) . '</span>';
     echo '<span class="top-user-role">' . e($sub) . '</span>';
     echo '</span>';
+    
     if ($fotoTop !== '') {
         echo '<img src="' . $fotoTop . '" alt="Foto Profil" class="top-user-av-img" />';
     } else {
         echo '<span class="top-user-av">' . e(ini($user['nama'])) . '</span>';
     }
+    
     echo '</a>';
     echo '</div>';
     echo '</header>';
@@ -303,6 +383,7 @@ function top($title, $active, $showTitle = true, $extraCss = [])
     if ($showTitle) {
         echo '<h1>' . e($title) . '</h1>';
     }
+    
     $pesan = flash();
     if ($pesan) {
         echo '<div class="flash">' . e($pesan) . '</div>';
@@ -478,50 +559,79 @@ function auth_bottom()
 
 function panel($id, $role)
 {
+    $conn = db();
+
     if ($role === 'mahasiswa') {
-        $tugas = q("SELECT t.id, t.kelas_id, t.judul, k.nama AS kelas, " . DL . " AS dl
-                    FROM lms_dosen.tugas t
-                    JOIN lms_admin.kelas k ON k.id = t.kelas_id
-                    JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ?
-                    ORDER BY t.id DESC LIMIT 6", [$id, $id])->fetchAll();
-        $materi = q("SELECT m.id, m.kelas_id, m.judul, k.nama AS kelas, m.dibuat
-                     FROM lms_dosen.materi m
-                     JOIN lms_admin.kelas k ON k.id = m.kelas_id
-                     JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ?
-                     ORDER BY m.id DESC LIMIT 4", [$id])->fetchAll();
+        $stmt = mysqli_prepare($conn, "SELECT t.id, t.kelas_id, t.judul, k.nama AS kelas, " . DL . " AS dl FROM lms_dosen.tugas t JOIN lms_admin.kelas k ON k.id = t.kelas_id JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ? ORDER BY t.id DESC LIMIT 6");
+        mysqli_stmt_bind_param($stmt, 'ii', $id, $id);
+        mysqli_stmt_execute($stmt);
+        $res = mysqli_stmt_get_result($stmt);
+        $tugas = [];
+        while ($row = mysqli_fetch_assoc($res)) {
+            $tugas[] = $row;
+        }
+        mysqli_stmt_close($stmt);
+
+        $stmt_m = mysqli_prepare($conn, "SELECT m.id, m.kelas_id, m.judul, k.nama AS kelas, m.dibuat FROM lms_dosen.materi m JOIN lms_admin.kelas k ON k.id = m.kelas_id JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ? ORDER BY m.id DESC LIMIT 4");
+        mysqli_stmt_bind_param($stmt_m, 'i', $id);
+        mysqli_stmt_execute($stmt_m);
+        $res_m = mysqli_stmt_get_result($stmt_m);
+        $materi = [];
+        while ($row = mysqli_fetch_assoc($res_m)) {
+            $materi[] = $row;
+        }
+        mysqli_stmt_close($stmt_m);
+
     } else {
-        $tugas = q("SELECT t.id, t.kelas_id, t.judul, k.nama AS kelas, t.deadline AS dl
-                    FROM lms_dosen.tugas t
-                    JOIN lms_admin.kelas k ON k.id = t.kelas_id
-                    WHERE t.dosen_id = ? ORDER BY t.id DESC LIMIT 6", [$id])->fetchAll();
-        $materi = q("SELECT m.id, m.kelas_id, m.judul, k.nama AS kelas, m.dibuat
-                     FROM lms_dosen.materi m
-                     JOIN lms_admin.kelas k ON k.id = m.kelas_id
-                     WHERE m.dosen_id = ? ORDER BY m.id DESC LIMIT 4", [$id])->fetchAll();
+        $stmt = mysqli_prepare($conn, "SELECT t.id, t.kelas_id, t.judul, k.nama AS kelas, t.deadline AS dl FROM lms_dosen.tugas t JOIN lms_admin.kelas k ON k.id = t.kelas_id WHERE t.dosen_id = ? ORDER BY t.id DESC LIMIT 6");
+        mysqli_stmt_bind_param($stmt, 'i', $id);
+        mysqli_stmt_execute($stmt);
+        $res = mysqli_stmt_get_result($stmt);
+        $tugas = [];
+        while ($row = mysqli_fetch_assoc($res)) {
+            $tugas[] = $row;
+        }
+        mysqli_stmt_close($stmt);
+
+        $stmt_m = mysqli_prepare($conn, "SELECT m.id, m.kelas_id, m.judul, k.nama AS kelas, m.dibuat FROM lms_dosen.materi m JOIN lms_admin.kelas k ON k.id = m.kelas_id WHERE m.dosen_id = ? ORDER BY m.id DESC LIMIT 4");
+        mysqli_stmt_bind_param($stmt_m, 'i', $id);
+        mysqli_stmt_execute($stmt_m);
+        $res_m = mysqli_stmt_get_result($stmt_m);
+        $materi = [];
+        while ($row = mysqli_fetch_assoc($res_m)) {
+            $materi[] = $row;
+        }
+        mysqli_stmt_close($stmt_m);
     }
 
     echo '<aside class="panel"><h2>Baru baru ini di akses</h2>';
-    $n_t = count($tugas);
-    for ($i = 0; $i < $n_t; $i++) {
-        $x    = $tugas[$i];
-        $href = ($role === 'dosen')
-              ? (BASE . '/dosen/nilai.php?t=' . (int) $x['id'])
-              : (BASE . '/mahasiswa/detail_tugas.php?id=' . (int) $x['id']);
+
+    foreach ($tugas as $x) {
+        if ($role === 'dosen') {
+            $href = BASE . '/dosen/nilai.php?t=' . (int) $x['id'];
+        } else {
+            $href = BASE . '/mahasiswa/detail_tugas.php?id=' . (int) $x['id'];
+        }
+        
         echo '<a class="it" href="' . $href . '"><span class="ic red">&#9635;</span><div>' . e($x['judul'])
            . '<small>' . e(date('D, j M, H:i', strtotime($x['dl']))) . '</small></div></a>';
     }
-    $n_m = count($materi);
-    for ($i = 0; $i < $n_m; $i++) {
-        $x    = $materi[$i];
-        $href = ($role === 'dosen')
-              ? (BASE . '/dosen/kelas.php?id=' . (int) $x['kelas_id'])
-              : (BASE . '/mahasiswa/kelas.php?id=' . (int) $x['kelas_id']);
+
+    foreach ($materi as $x) {
+        if ($role === 'dosen') {
+            $href = BASE . '/dosen/kelas.php?id=' . (int) $x['kelas_id'];
+        } else {
+            $href = BASE . '/mahasiswa/kelas.php?id=' . (int) $x['kelas_id'];
+        }
+        
         echo '<a class="it" href="' . $href . '"><span class="ic blue">&#9780;</span><div>' . e($x['judul'])
            . '<small>' . e($x['kelas']) . ' &middot; ' . e(date('j M', strtotime($x['dibuat']))) . '</small></div></a>';
     }
+
     if (!$tugas && !$materi) {
         echo '<div class="it">Belum ada aktivitas.</div>';
     }
+    
     echo '</aside>';
 }
 
@@ -537,21 +647,27 @@ function cal($marks)
 
     echo '<div class="box"><b>' . $months[(int) date('n')] . ' ' . date('Y') . ' &rsaquo;</b>';
     echo '<table class="cal"><tr><th>SUN</th><th>MON</th><th>TUE</th><th>WED</th><th>THU</th><th>FRI</th><th>SAT</th></tr><tr>';
+    
     for ($i = 0; $i < $offset; $i++) {
         echo '<td></td>';
     }
+    
     for ($d = 1; $d <= $days; $d++) {
         if ($d > 1 && ($d + $offset - 1) % 7 === 0) {
             echo '</tr><tr>';
         }
+        
         $class = '';
+        
         if ($d === $today) {
             $class = 'today';
         } elseif (isset($marks[$d])) {
             $class = 'mark';
         }
+        
         echo '<td><span class="' . $class . '">' . $d . '</span></td>';
     }
+    
     echo '</tr></table></div>';
 }
 ?>

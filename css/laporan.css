@@ -1,0 +1,189 @@
+.lp-wrap {
+    width: 100%;
+    max-width: none;
+    color: #18202c;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.lp-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #dfe3ea;
+}
+
+.lp-top h1 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #111827;
+}
+
+.lp-panel {
+    background: #ffffff;
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 18px;
+}
+
+.lp-filter-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.lp-filter-lbl {
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+    margin-right: 8px;
+}
+
+.lp-btn {
+    display: inline-block;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 6px;
+    text-decoration: none;
+    border: 1px solid #cbd3df;
+    background: #ffffff;
+    color: #1b365d;
+    transition: background 0.15s;
+    cursor: pointer;
+}
+
+.lp-btn:hover {
+    background: #f3f5f8;
+    border-color: #aeb9c9;
+}
+
+.lp-btn-active {
+    background: #1b365d;
+    border-color: #1b365d;
+    color: #ffffff;
+}
+
+.lp-btn-active:hover {
+    background: #142947;
+    border-color: #142947;
+}
+
+.lp-btn-danger {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+.lp-btn-danger:hover {
+    background: #fecaca;
+}
+
+.lp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.lp-table th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7280;
+    padding: 12px;
+    border-bottom: 2px solid #e5e9f0;
+    background: #f8fafc;
+}
+
+.lp-table td {
+    padding: 12px;
+    border-bottom: 1px solid #f0f2f6;
+    vertical-align: top;
+    color: #374151;
+}
+
+.lp-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.lp-row-baru {
+    background: #fffaf7;
+}
+
+.lp-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 12px;
+    margin-right: 4px;
+}
+
+.lp-badge.baru {
+    background: #fdecea;
+    color: #c5221f;
+}
+
+.lp-badge.diproses {
+    background: #fef7e0;
+    color: #b06000;
+}
+
+.lp-badge.selesai {
+    background: #e6f4ea;
+    color: #137333;
+}
+
+.lp-badge.dibalas {
+    background: #e8f0fe;
+    color: #1967d2;
+}
+
+.lp-form-inline {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.lp-form-inline select,
+.lp-form-inline textarea {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #cbd3df;
+    border-radius: 5px;
+    font-size: 12px;
+    box-sizing: border-box;
+}
+
+.lp-form-inline textarea {
+    resize: vertical;
+    min-height: 50px;
+}
+
+.lp-form-inline select:focus,
+.lp-form-inline textarea:focus {
+    outline: none;
+    border-color: #1b365d;
+}
+
+.lp-form-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.lp-btn-sm {
+    padding: 5px 10px;
+    font-size: 12px;
+    border-radius: 4px;
+}

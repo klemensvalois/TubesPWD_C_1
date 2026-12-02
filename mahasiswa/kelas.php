@@ -3,11 +3,11 @@ require '../config.php';
 need('mahasiswa');
 require '../includes/layout.php';
 
+$conn     = db();
 $id_mhs   = (int) $_SESSION['u']['id'];
 $id_kelas = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 
-// Pastikan tabel pencatat materi selesai tersedia
-q("CREATE TABLE IF NOT EXISTS lms_mahasiswa.materi_selesai (
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS lms_mahasiswa.materi_selesai (
     id INT AUTO_INCREMENT PRIMARY KEY,
     materi_id INT NOT NULL,
     mhs_id INT NOT NULL,
@@ -15,20 +15,26 @@ q("CREATE TABLE IF NOT EXISTS lms_mahasiswa.materi_selesai (
     UNIQUE KEY uq_materi_mhs (materi_id, mhs_id)
 )");
 
-// Ambil kelas yang dipilih; jika ?id= kosong, otomatis ambil kelas pertama mahasiswa
 if ($id_kelas > 0) {
-    $kelas = q("SELECT k.*, d.nama AS nama_dosen
-                FROM lms_admin.kelas k
-                JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ?
-                LEFT JOIN lms_dosen.dosen d ON d.id = k.dosen_id
-                WHERE k.id = ?", [$id_mhs, $id_kelas])->fetch();
+    $stmt_kelas = mysqli_prepare($conn, "SELECT k.*, d.nama AS nama_dosen FROM lms_admin.kelas k JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ? LEFT JOIN lms_dosen.dosen d ON d.id = k.dosen_id WHERE k.id = ?");
+    mysqli_stmt_bind_param($stmt_kelas, 'ii', $id_mhs, $id_kelas);
+    mysqli_stmt_execute($stmt_kelas);
+    $res_kelas = mysqli_stmt_get_result($stmt_kelas);
+    $kelas = mysqli_fetch_assoc($res_kelas);
+    mysqli_stmt_close($stmt_kelas);
 } else {
-    $kelas = q("SELECT k.*, d.nama AS nama_dosen
-                FROM lms_admin.kelas k
-                JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ?
-                LEFT JOIN lms_dosen.dosen d ON d.id = k.dosen_id
-                ORDER BY k.id DESC LIMIT 1", [$id_mhs])->fetch();
-    $id_kelas = $kelas ? (int) $kelas['id'] : 0;
+    $stmt_kelas = mysqli_prepare($conn, "SELECT k.*, d.nama AS nama_dosen FROM lms_admin.kelas k JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ? LEFT JOIN lms_dosen.dosen d ON d.id = k.dosen_id ORDER BY k.id DESC LIMIT 1");
+    mysqli_stmt_bind_param($stmt_kelas, 'i', $id_mhs);
+    mysqli_stmt_execute($stmt_kelas);
+    $res_kelas = mysqli_stmt_get_result($stmt_kelas);
+    $kelas = mysqli_fetch_assoc($res_kelas);
+    mysqli_stmt_close($stmt_kelas);
+
+    if ($kelas) {
+        $id_kelas = (int) $kelas['id'];
+    } else {
+        $id_kelas = 0;
+    }
 }
 
 if (!$kelas) {
@@ -38,29 +44,41 @@ if (!$kelas) {
 
 $jml_week = max(1, (int) ($kelas['jml_week'] ?? 1));
 
-// Ambil materi + status sudah dibuka
-$rows_materi = q("SELECT m.*, ms.id AS selesai_id
-                  FROM lms_dosen.materi m
-                  LEFT JOIN lms_mahasiswa.materi_selesai ms ON ms.materi_id = m.id AND ms.mhs_id = ?
-                  WHERE m.kelas_id = ?
-                  ORDER BY m.week ASC, m.id ASC", [$id_mhs, $id_kelas])->fetchAll();
+$rows_materi = [];
+$stmt_materi = mysqli_prepare($conn, "SELECT m.*, ms.id AS selesai_id FROM lms_dosen.materi m LEFT JOIN lms_mahasiswa.materi_selesai ms ON ms.materi_id = m.id AND ms.mhs_id = ? WHERE m.kelas_id = ? ORDER BY m.week ASC, m.id ASC");
+mysqli_stmt_bind_param($stmt_materi, 'ii', $id_mhs, $id_kelas);
+mysqli_stmt_execute($stmt_materi);
+$res_materi = mysqli_stmt_get_result($stmt_materi);
+while ($row = mysqli_fetch_assoc($res_materi)) {
+    $rows_materi[] = $row;
+}
+mysqli_stmt_close($stmt_materi);
+
 $materi_week = [];
-for ($i = 0; $i < count($rows_materi); $i++) {
-    $w = (int) $rows_materi[$i]['week'];
-    $materi_week[$w][] = $rows_materi[$i];
+foreach ($rows_materi as $m) {
+    $w = (int) $m['week'];
+    $materi_week[$w][] = $m;
 }
 
-// Ambil tugas + status pengumpulan
-$rows_tugas = q("SELECT t.*, " . DL . " AS dl,
-                        p.id AS kumpul_id, p.file AS file_kumpul, p.waktu AS waktu_kumpul
-                 FROM lms_dosen.tugas t
-                 LEFT JOIN lms_mahasiswa.pengumpulan p ON p.tugas_id = t.id AND p.mhs_id = ?
-                 WHERE t.kelas_id = ?
-                 ORDER BY t.week ASC, t.id ASC", [$id_mhs, $id_mhs, $id_kelas])->fetchAll();
+$rows_tugas = [];
+$sql_tugas = "SELECT t.*, " . DL . " AS dl, p.id AS kumpul_id, p.file AS file_kumpul, p.waktu AS waktu_kumpul
+              FROM lms_dosen.tugas t
+              LEFT JOIN lms_mahasiswa.pengumpulan p ON p.tugas_id = t.id AND p.mhs_id = ?
+              WHERE t.kelas_id = ?
+              ORDER BY t.week ASC, t.id ASC";
+$stmt_tugas = mysqli_prepare($conn, $sql_tugas);
+mysqli_stmt_bind_param($stmt_tugas, 'iii', $id_mhs, $id_mhs, $id_kelas);
+mysqli_stmt_execute($stmt_tugas);
+$res_tugas = mysqli_stmt_get_result($stmt_tugas);
+while ($row = mysqli_fetch_assoc($res_tugas)) {
+    $rows_tugas[] = $row;
+}
+mysqli_stmt_close($stmt_tugas);
+
 $tugas_week = [];
-for ($i = 0; $i < count($rows_tugas); $i++) {
-    $w = (int) $rows_tugas[$i]['week'];
-    $tugas_week[$w][] = $rows_tugas[$i];
+foreach ($rows_tugas as $t) {
+    $w = (int) $t['week'];
+    $tugas_week[$w][] = $t;
 }
 
 top($kelas['nama'], 'dashboard.php', false);
@@ -80,8 +98,18 @@ top($kelas['nama'], 'dashboard.php', false);
 
 <?php
 for ($w = 1; $w <= $jml_week; $w++) {
-    $list_m = $materi_week[$w] ?? [];
-    $list_t = $tugas_week[$w] ?? [];
+    if (isset($materi_week[$w])) {
+        $list_m = $materi_week[$w];
+    } else {
+        $list_m = [];
+    }
+
+    if (isset($tugas_week[$w])) {
+        $list_t = $tugas_week[$w];
+    } else {
+        $list_t = [];
+    }
+
     $kosong = (count($list_m) === 0 && count($list_t) === 0);
 ?>
     <div class="week-sec">
@@ -95,18 +123,22 @@ for ($w = 1; $w <= $jml_week; $w++) {
                 <p class="mut week-empty">Belum ada materi atau tugas di Week <?php echo $w; ?>.</p>
             <?php } else { ?>
 
-                <?php
-                // Daftar Materi
-                for ($i = 0; $i < count($list_m); $i++) {
-                    $m           = $list_m[$i];
+                <?php foreach ($list_m as $m) { ?>
+                    <?php
                     $mid         = (int) $m['id'];
                     $sudahMateri = !empty($m['selesai_id']);
                     $ket         = trim((string) ($m['isi'] ?? ''));
                     $f_cek       = glob(__DIR__ . '/../uploads/materi/m_' . $mid . '.*');
-                    $f_nama      = ($f_cek && isset($f_cek[0]) && is_file($f_cek[0])) ? basename($f_cek[0]) : '';
-                    $urlBuka     = BASE . '/mahasiswa/detail_materi.php?id=' . $mid;
-                    $urlToggle   = BASE . '/mahasiswa/buka_materi.php?id=' . $mid . '&amp;toggle=1';
-                ?>
+
+                    if ($f_cek && isset($f_cek[0]) && is_file($f_cek[0])) {
+                        $f_nama = basename($f_cek[0]);
+                    } else {
+                        $f_nama = '';
+                    }
+
+                    $urlBuka   = BASE . '/mahasiswa/detail_materi.php?id=' . $mid;
+                    $urlToggle = BASE . '/mahasiswa/buka_materi.php?id=' . $mid . '&amp;toggle=1';
+                    ?>
                     <div class="act-card">
                         <div class="act-top">
                             <div class="act-left">
@@ -136,14 +168,12 @@ for ($w = 1; $w <= $jml_week; $w++) {
                     </div>
                 <?php } ?>
 
-                <?php
-                // Daftar Tugas
-                for ($i = 0; $i < count($list_t); $i++) {
-                    $t          = $list_t[$i];
+                <?php foreach ($list_t as $t) { ?>
+                    <?php
                     $sudahTugas = !empty($t['kumpul_id']);
                     $ket_t      = trim((string) ($t['deskripsi'] ?? ''));
                     $urlTugas   = BASE . '/mahasiswa/detail_tugas.php?id=' . (int) $t['id'];
-                ?>
+                    ?>
                     <div class="act-card">
                         <div class="act-top">
                             <div class="act-left">

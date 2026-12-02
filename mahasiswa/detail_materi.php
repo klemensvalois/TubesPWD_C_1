@@ -3,6 +3,7 @@ require '../config.php';
 need('mahasiswa');
 require '../includes/layout.php';
 
+$conn      = db();
 $id_mhs    = (int) $_SESSION['u']['id'];
 $id_materi = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 
@@ -11,28 +12,32 @@ if ($id_materi <= 0) {
     go('dashboard.php');
 }
 
-// Ambil detail materi & pastikan mahasiswa terdaftar di kelas tersebut
-$materi = q("SELECT m.*, k.id AS kelas_id, k.kode AS kode_kelas, k.nama AS nama_kelas,
-                    d.nama AS nama_dosen
-             FROM lms_dosen.materi m
-             JOIN lms_admin.kelas k ON k.id = m.kelas_id
-             JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ?
-             LEFT JOIN lms_dosen.dosen d ON d.id = m.dosen_id
-             WHERE m.id = ?", [$id_mhs, $id_materi])->fetch();
+$stmt_materi = mysqli_prepare($conn, "SELECT m.*, k.id AS kelas_id, k.kode AS kode_kelas, k.nama AS nama_kelas, d.nama AS nama_dosen FROM lms_dosen.materi m JOIN lms_admin.kelas k ON k.id = m.kelas_id JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ? LEFT JOIN lms_dosen.dosen d ON d.id = m.dosen_id WHERE m.id = ?");
+mysqli_stmt_bind_param($stmt_materi, 'ii', $id_mhs, $id_materi);
+mysqli_stmt_execute($stmt_materi);
+$res_materi = mysqli_stmt_get_result($stmt_materi);
+$materi = mysqli_fetch_assoc($res_materi);
+mysqli_stmt_close($stmt_materi);
 
 if (!$materi) {
     flash('Anda tidak memiliki akses ke materi ini.');
     go('dashboard.php');
 }
 
-// Otomatis tandai materi sudah dibuka (✓ Done)
-q("INSERT IGNORE INTO lms_mahasiswa.materi_selesai (materi_id, mhs_id, waktu)
-   VALUES (?, ?, NOW())", [$id_materi, $id_mhs]);
+$stmt_done = mysqli_prepare($conn, "INSERT IGNORE INTO lms_mahasiswa.materi_selesai (materi_id, mhs_id, waktu) VALUES (?, ?, NOW())");
+mysqli_stmt_bind_param($stmt_done, 'ii', $id_materi, $id_mhs);
+mysqli_stmt_execute($stmt_done);
+mysqli_stmt_close($stmt_done);
 
-// Deteksi file di uploads/materi/m_{id}.* (sama seperti dosen/kelas.php)
-$f_cek  = glob(__DIR__ . '/../uploads/materi/m_' . $id_materi . '.*');
-$f_nama = ($f_cek && isset($f_cek[0]) && is_file($f_cek[0])) ? basename($f_cek[0]) : '';
-$ket    = trim((string) ($materi['isi'] ?? ''));
+$f_cek = glob(__DIR__ . '/../uploads/materi/m_' . $id_materi . '.*');
+
+if ($f_cek && isset($f_cek[0]) && is_file($f_cek[0])) {
+    $f_nama = basename($f_cek[0]);
+} else {
+    $f_nama = '';
+}
+
+$ket = trim((string) ($materi['isi'] ?? ''));
 
 top($materi['judul'], 'dashboard.php', false);
 ?>

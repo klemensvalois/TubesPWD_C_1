@@ -3,6 +3,7 @@ require '../config.php';
 need('mahasiswa');
 require '../includes/layout.php';
 
+$conn     = db();
 $id_mhs   = (int) $_SESSION['u']['id'];
 $id_tugas = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 
@@ -11,25 +12,35 @@ if ($id_tugas <= 0) {
     go('dashboard.php');
 }
 
-$tugas = q("SELECT t.*, " . DL . " AS dl,
-                   k.id AS kelas_id, k.kode AS kode_kelas, k.nama AS nama_kelas,
-                   d.nama AS nama_dosen
-            FROM lms_dosen.tugas t
-            JOIN lms_admin.kelas k ON k.id = t.kelas_id
-            JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ?
-            LEFT JOIN lms_dosen.dosen d ON d.id = t.dosen_id
-            WHERE t.id = ?", [$id_mhs, $id_mhs, $id_tugas])->fetch();
+$stmt_tugas = mysqli_prepare($conn, "SELECT t.*, " . DL . " AS dl, k.id AS kelas_id, k.kode AS kode_kelas, k.nama AS nama_kelas, d.nama AS nama_dosen FROM lms_dosen.tugas t JOIN lms_admin.kelas k ON k.id = t.kelas_id JOIN lms_admin.kelas_mhs km ON km.kelas_id = k.id AND km.mhs_id = ? LEFT JOIN lms_dosen.dosen d ON d.id = t.dosen_id WHERE t.id = ?");
+mysqli_stmt_bind_param($stmt_tugas, 'iii', $id_mhs, $id_mhs, $id_tugas);
+mysqli_stmt_execute($stmt_tugas);
+$res_tugas = mysqli_stmt_get_result($stmt_tugas);
+$tugas = mysqli_fetch_assoc($res_tugas);
+mysqli_stmt_close($stmt_tugas);
 
 if (!$tugas) {
     flash('Anda tidak memiliki akses ke tugas ini.');
     go('dashboard.php');
 }
 
-$kumpul = q("SELECT * FROM lms_mahasiswa.pengumpulan WHERE tugas_id = ? AND mhs_id = ?", [$id_tugas, $id_mhs])->fetch();
-$nilai  = q("SELECT * FROM lms_dosen.nilai WHERE tugas_id = ? AND mhs_id = ?", [$id_tugas, $id_mhs])->fetch();
+$stmt_kumpul = mysqli_prepare($conn, "SELECT * FROM lms_mahasiswa.pengumpulan WHERE tugas_id = ? AND mhs_id = ?");
+mysqli_stmt_bind_param($stmt_kumpul, 'ii', $id_tugas, $id_mhs);
+mysqli_stmt_execute($stmt_kumpul);
+$res_kumpul = mysqli_stmt_get_result($stmt_kumpul);
+$kumpul = mysqli_fetch_assoc($res_kumpul);
+mysqli_stmt_close($stmt_kumpul);
+
+$stmt_nilai = mysqli_prepare($conn, "SELECT * FROM lms_dosen.nilai WHERE tugas_id = ? AND mhs_id = ?");
+mysqli_stmt_bind_param($stmt_nilai, 'ii', $id_tugas, $id_mhs);
+mysqli_stmt_execute($stmt_nilai);
+$res_nilai = mysqli_stmt_get_result($stmt_nilai);
+$nilai = mysqli_fetch_assoc($res_nilai);
+mysqli_stmt_close($stmt_nilai);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     chk();
+    
     $catatan  = trim($_POST['catatan'] ?? '');
     $fileBaru = null;
 
@@ -43,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($kumpul) {
         $namaFileSimpan = $kumpul['file'];
+        
         if ($fileBaru !== null) {
             if (!empty($kumpul['file'])) {
                 $pathLama = __DIR__ . '/../uploads/' . $kumpul['file'];
@@ -53,10 +65,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $namaFileSimpan = $fileBaru;
         }
 
-        q("UPDATE lms_mahasiswa.pengumpulan
-           SET file = ?, catatan = ?, waktu = NOW()
-           WHERE tugas_id = ? AND mhs_id = ?",
-          [$namaFileSimpan, $catatan, $id_tugas, $id_mhs]);
+        $stmt_upd = mysqli_prepare($conn, "UPDATE lms_mahasiswa.pengumpulan SET file = ?, catatan = ?, waktu = NOW() WHERE tugas_id = ? AND mhs_id = ?");
+        mysqli_stmt_bind_param($stmt_upd, 'ssii', $namaFileSimpan, $catatan, $id_tugas, $id_mhs);
+        mysqli_stmt_execute($stmt_upd);
+        mysqli_stmt_close($stmt_upd);
 
         flash('Pengumpulan tugas berhasil diperbarui.');
     } else {
@@ -65,9 +77,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             go('mahasiswa/detail_tugas.php?id=' . $id_tugas);
         }
 
-        q("INSERT INTO lms_mahasiswa.pengumpulan (tugas_id, mhs_id, file, catatan, waktu)
-           VALUES (?, ?, ?, ?, NOW())",
-          [$id_tugas, $id_mhs, $fileBaru, $catatan]);
+        $stmt_ins = mysqli_prepare($conn, "INSERT INTO lms_mahasiswa.pengumpulan (tugas_id, mhs_id, file, catatan, waktu) VALUES (?, ?, ?, ?, NOW())");
+        mysqli_stmt_bind_param($stmt_ins, 'iiss', $id_tugas, $id_mhs, $fileBaru, $catatan);
+        mysqli_stmt_execute($stmt_ins);
+        mysqli_stmt_close($stmt_ins);
 
         flash('Tugas berhasil dikumpulkan.');
     }
@@ -75,7 +88,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     go('mahasiswa/detail_tugas.php?id=' . $id_tugas);
 }
 
-$ket_t = $tugas['deskripsi'] ?? ($tugas['isi'] ?? ($tugas['keterangan'] ?? ''));
+if (isset($tugas['deskripsi'])) {
+    $ket_t = $tugas['deskripsi'];
+} elseif (isset($tugas['isi'])) {
+    $ket_t = $tugas['isi'];
+} elseif (isset($tugas['keterangan'])) {
+    $ket_t = $tugas['keterangan'];
+} else {
+    $ket_t = '';
+}
 
 top($tugas['judul'], 'dashboard.php', false);
 ?>
@@ -110,9 +131,11 @@ top($tugas['judul'], 'dashboard.php', false);
     <table class="tbl status-tbl">
         <tr>
             <th>Submission status</th>
-            <td class="<?php echo $kumpul ? 'st-ok' : 'st-none'; ?>">
-                <?php echo $kumpul ? 'Submitted for grading' : 'No attempt'; ?>
-            </td>
+            <?php if ($kumpul) { ?>
+                <td class="st-ok">Submitted for grading</td>
+            <?php } else { ?>
+                <td class="st-none">No attempt</td>
+            <?php } ?>
         </tr>
         <tr>
             <th>Grading status</th>
@@ -129,7 +152,13 @@ top($tugas['judul'], 'dashboard.php', false);
         </tr>
         <tr>
             <th>Last modified</th>
-            <td><?php echo $kumpul ? e(hari($kumpul['waktu']) . ', ' . date('H:i', strtotime($kumpul['waktu']))) : '-'; ?></td>
+            <td>
+                <?php if ($kumpul) { ?>
+                    <?php echo e(hari($kumpul['waktu']) . ', ' . date('H:i', strtotime($kumpul['waktu']))); ?>
+                <?php } else { ?>
+                    -
+                <?php } ?>
+            </td>
         </tr>
         <tr>
             <th>File submissions</th>
@@ -144,19 +173,34 @@ top($tugas['judul'], 'dashboard.php', false);
         </tr>
         <tr>
             <th>Submission comments</th>
-            <td><?php echo ($kumpul && !empty($kumpul['catatan'])) ? nl2br(e($kumpul['catatan'])) : '<span class="mut">Tidak ada catatan</span>'; ?></td>
+            <td>
+                <?php if ($kumpul && !empty($kumpul['catatan'])) { ?>
+                    <?php echo nl2br(e($kumpul['catatan'])); ?>
+                <?php } else { ?>
+                    <span class="mut">Tidak ada catatan</span>
+                <?php } ?>
+            </td>
         </tr>
     </table>
 </div>
 
 <div class="box">
-    <h3 style="margin-bottom: 10px;"><?php echo $kumpul ? 'Edit submission (Update Tugas)' : 'Add submission (Kumpulkan Tugas)'; ?></h3>
+    <?php if ($kumpul) { ?>
+        <h3 style="margin-bottom: 10px;">Edit submission (Update Tugas)</h3>
+    <?php } else { ?>
+        <h3 style="margin-bottom: 10px;">Add submission (Kumpulkan Tugas)</h3>
+    <?php } ?>
 
     <form method="post" action="detail_tugas.php?id=<?php echo $id_tugas; ?>" enctype="multipart/form-data">
         <?php echo csrf(); ?>
+
         <p style="margin-bottom: 12px;">
             <label for="file_tugas">
-                <?php echo $kumpul ? 'Ganti File Tugas (kosongkan jika hanya memperbarui catatan):' : 'Pilih File Tugas (PDF, DOC/DOCX, PPT, ZIP, TXT, JPG/PNG, maks. 5 MB):'; ?>
+                <?php if ($kumpul) { ?>
+                    Ganti File Tugas (kosongkan jika hanya memperbarui catatan):
+                <?php } else { ?>
+                    Pilih File Tugas (PDF, DOC/DOCX, PPT, ZIP, TXT, JPG/PNG, maks. 5 MB):
+                <?php } ?>
             </label><br />
             <input type="file" id="file_tugas" name="file_tugas" />
         </p>
@@ -167,7 +211,11 @@ top($tugas['judul'], 'dashboard.php', false);
         </p>
 
         <p>
-            <button type="submit" class="blue"><?php echo $kumpul ? 'Save changes' : 'Submit assignment'; ?></button>
+            <?php if ($kumpul) { ?>
+                <button type="submit" class="blue">Save changes</button>
+            <?php } else { ?>
+                <button type="submit" class="blue">Submit assignment</button>
+            <?php } ?>
             <a class="btn" href="<?php echo BASE . '/mahasiswa/kelas.php?id=' . (int) $tugas['kelas_id']; ?>" style="margin-left: 8px;">Kembali ke Kelas</a>
         </p>
     </form>

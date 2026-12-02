@@ -1,14 +1,17 @@
 <?php
 require 'config.php';
+
 if (empty($_SESSION['u'])) {
     go('index.xhtml');
 }
+
 require 'includes/layout.php';
 
 $u        = $_SESSION['u'];
 $nomor_id = nomor_id_user($u);
 $nama     = $u['nama'];
-$role     = $u['role'];   // 'mahasiswa' atau 'dosen'
+$role     = $u['role'];
+$conn     = db();
 
 $daftar_status   = ['baru' => 'Baru', 'diproses' => 'Diproses', 'selesai' => 'Selesai'];
 $daftar_kategori = [
@@ -18,31 +21,43 @@ $daftar_kategori = [
     'nilai'  => 'Rekapitulasi Nilai',
 ];
 
-// ===== PROSES KIRIM LAPORAN (harus sebelum ada output) =====
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $kategori  = array_key_exists($_POST['kategori'] ?? '', $daftar_kategori) ? $_POST['kategori'] : 'profil';
+    if (isset($_POST['kategori']) && array_key_exists($_POST['kategori'], $daftar_kategori)) {
+        $kategori = $_POST['kategori'];
+    } else {
+        $kategori = 'profil';
+    }
+    
     $pesan     = trim($_POST['pesan'] ?? '');
     $email     = trim($_POST['email'] ?? '');
-    $nama_lap  = trim($_POST['nama'] ?? '') !== '' ? trim($_POST['nama']) : $nama;
     $perangkat = implode(',', (array) ($_POST['perangkat'] ?? []));
 
+    if (isset($_POST['nama']) && trim($_POST['nama']) !== '') {
+        $nama_lap = trim($_POST['nama']);
+    } else {
+        $nama_lap = $nama;
+    }
+
     if ($pesan !== '') {
-        // Identitas diambil dari session, bukan dari form
-        q("INSERT INTO lms_admin.laporan
-             (nomor_id, pelapor_role, nama, email, kategori, perangkat, pesan)
-           VALUES (?,?,?,?,?,?,?)",
-          [$nomor_id, $role, $nama_lap, $email, $kategori, $perangkat, $pesan]);
+        $stmt = mysqli_prepare($conn, "INSERT INTO lms_admin.laporan (nomor_id, pelapor_role, nama, email, kategori, perangkat, pesan) VALUES (?,?,?,?,?,?,?)");
+        mysqli_stmt_bind_param($stmt, 'sssssss', $nomor_id, $role, $nama_lap, $email, $kategori, $perangkat, $pesan);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
     }
     go('panduan.php');
 }
 
-// Laporan milik user yang login
-$laporan = q(
-    "SELECT * FROM lms_admin.laporan WHERE nomor_id=? AND pelapor_role=? ORDER BY id DESC",
-    [$nomor_id, $role]
-)->fetchAll();
+$stmt_lap = mysqli_prepare($conn, "SELECT * FROM lms_admin.laporan WHERE nomor_id = ? AND pelapor_role = ? ORDER BY id DESC");
+mysqli_stmt_bind_param($stmt_lap, 'ss', $nomor_id, $role);
+mysqli_stmt_execute($stmt_lap);
+$res_lap = mysqli_stmt_get_result($stmt_lap);
 
-// Hitung tanggapan yang belum dibaca
+$laporan = [];
+while ($row = mysqli_fetch_assoc($res_lap)) {
+    $laporan[] = $row;
+}
+mysqli_stmt_close($stmt_lap);
+
 $baru = 0;
 foreach ($laporan as $l) {
     if (trim((string) $l['tanggapan']) !== '' && (int) $l['dibaca'] === 0) {
@@ -50,10 +65,11 @@ foreach ($laporan as $l) {
     }
 }
 
-// Tandai sudah dibaca (banner tetap tampil di kunjungan ini)
 if ($baru > 0) {
-    q("UPDATE lms_admin.laporan SET dibaca=1 WHERE nomor_id=? AND pelapor_role=? AND tanggapan<>''",
-      [$nomor_id, $role]);
+    $stmt_update = mysqli_prepare($conn, "UPDATE lms_admin.laporan SET dibaca = 1 WHERE nomor_id = ? AND pelapor_role = ? AND tanggapan <> ''");
+    mysqli_stmt_bind_param($stmt_update, 'ss', $nomor_id, $role);
+    mysqli_stmt_execute($stmt_update);
+    mysqli_stmt_close($stmt_update);
 }
 
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
@@ -69,8 +85,7 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
   <link rel="stylesheet" type="text/css" href="css/forms-buttons.css" />
   <link rel="stylesheet" type="text/css" href="css/table-badges.css" />
   <style type="text/css">
-    .notif { background: #e8f0fe; border: 1px solid #b6ccf5; border-left: 4px solid #1967d2;
-             border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; color: #174ea6; }
+    .notif { background: #e8f0fe; border: 1px solid #b6ccf5; border-left: 4px solid #1967d2; border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; color: #174ea6; }
     .notif a { color: #174ea6; font-weight: 700; }
     .lb { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
     .lb.baru { background: #fdecea; color: #c5221f; }
@@ -151,16 +166,31 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
       <?php if (!$laporan) { ?>
         <p class="mut">Kamu belum mengirim laporan.</p>
       <?php } else { ?>
-        <?php foreach ($laporan as $l) {
+        <?php foreach ($laporan as $l) { 
             $ada_balasan  = trim((string) $l['tanggapan']) !== '';
-            $baru_dibalas = $ada_balasan && (int) $l['dibaca'] === 0; // nilai sebelum di-update
+            $baru_dibalas = $ada_balasan && (int) $l['dibaca'] === 0; 
         ?>
         <div class="lap-item<?php echo $ada_balasan ? ' has-reply' : ''; ?>">
-          <span class="lb <?php echo e($l['status']); ?>"><?php echo e($daftar_status[$l['status']] ?? $l['status']); ?></span>
+          <span class="lb <?php echo e($l['status']); ?>">
+            <?php 
+            if (isset($daftar_status[$l['status']])) {
+                echo e($daftar_status[$l['status']]);
+            } else {
+                echo e($l['status']);
+            }
+            ?>
+          </span>
           <?php if ($baru_dibalas) { ?><span class="lb new">Tanggapan baru</span><?php } ?>
+          
           <div class="lap-meta">
             <?php echo e(date('d M Y H:i', strtotime($l['dibuat']))); ?> &middot;
-            <?php echo e($daftar_kategori[$l['kategori']] ?? $l['kategori']); ?>
+            <?php 
+            if (isset($daftar_kategori[$l['kategori']])) {
+                echo e($daftar_kategori[$l['kategori']]);
+            } else {
+                echo e($l['kategori']);
+            }
+            ?>
           </div>
           <div><?php echo nl2br(e($l['pesan'])); ?></div>
 
@@ -183,6 +213,7 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
       <form method="post" action="panduan.php">
         <fieldset style="border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin-bottom: 14px;">
           <legend style="font-weight: 700; padding: 0 8px; color: #16206b;">Identitas Pelapor</legend>
+          
           <div class="row2">
             <label for="nama">Nama Lengkap
               <input type="text" id="nama" name="nama" value="<?php echo e($nama); ?>" />
@@ -191,18 +222,25 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
               <input type="text" id="nomor_id" name="nomor_id" value="<?php echo e($nomor_id); ?>" readonly="readonly" />
             </label>
           </div>
+          
           <label for="email">Alamat Email
             <input type="text" id="email" name="email" value="" />
           </label>
+          
           <div>
             <p><strong>Status Pengguna:</strong></p>
-            <label for="p_mhs" style="display: inline-block; margin-right: 16px;"><input type="radio" id="p_mhs" name="peran" value="mahasiswa"<?php echo $role === 'mahasiswa' ? ' checked="checked"' : ''; ?> style="width: auto; margin-right: 4px;" /> Mahasiswa</label>
-            <label for="p_dsn" style="display: inline-block;"><input type="radio" id="p_dsn" name="peran" value="dosen"<?php echo $role === 'dosen' ? ' checked="checked"' : ''; ?> style="width: auto; margin-right: 4px;" /> Dosen</label>
+            <label for="p_mhs" style="display: inline-block; margin-right: 16px;">
+              <input type="radio" id="p_mhs" name="peran" value="mahasiswa"<?php echo $role === 'mahasiswa' ? ' checked="checked"' : ''; ?> style="width: auto; margin-right: 4px;" /> Mahasiswa
+            </label>
+            <label for="p_dsn" style="display: inline-block;">
+              <input type="radio" id="p_dsn" name="peran" value="dosen"<?php echo $role === 'dosen' ? ' checked="checked"' : ''; ?> style="width: auto; margin-right: 4px;" /> Dosen
+            </label>
           </div>
         </fieldset>
 
         <fieldset style="border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin-bottom: 14px;">
           <legend style="font-weight: 700; padding: 0 8px; color: #16206b;">Detail Kendala</legend>
+          
           <label for="kategori">Kategori Masalah
             <select id="kategori" name="kategori">
               <option value="profil" selected="selected">Perubahan Data Profil / Ganti Password</option>
@@ -211,11 +249,17 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
               <option value="nilai">Rekapitulasi Nilai</option>
             </select>
           </label>
+          
           <div>
             <p><strong>Perangkat yang Digunakan:</strong></p>
-            <label for="dev_pc" style="display: inline-block; margin-right: 16px;"><input type="checkbox" id="dev_pc" name="perangkat[]" value="desktop" checked="checked" style="width: auto; margin-right: 4px;" /> Komputer / Laptop</label>
-            <label for="dev_hp" style="display: inline-block;"><input type="checkbox" id="dev_hp" name="perangkat[]" value="mobile" style="width: auto; margin-right: 4px;" /> Ponsel / Tablet</label>
+            <label for="dev_pc" style="display: inline-block; margin-right: 16px;">
+              <input type="checkbox" id="dev_pc" name="perangkat[]" value="desktop" checked="checked" style="width: auto; margin-right: 4px;" /> Komputer / Laptop
+            </label>
+            <label for="dev_hp" style="display: inline-block;">
+              <input type="checkbox" id="dev_hp" name="perangkat[]" value="mobile" style="width: auto; margin-right: 4px;" /> Ponsel / Tablet
+            </label>
           </div>
+          
           <label for="pesan">Deskripsi Kendala
             <textarea id="pesan" name="pesan" rows="4" cols="50" required="required"></textarea>
           </label>

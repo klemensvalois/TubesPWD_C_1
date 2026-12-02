@@ -11,21 +11,6 @@ CREATE DATABASE lms_mahasiswa CHARACTER SET utf8mb4;
 -- ===== DB ADMIN =====
 USE lms_admin;
 
-CREATE TABLE IF NOT EXISTS lms_admin.laporan (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    pelapor_role VARCHAR(10) NOT NULL,
-    pelapor_id INT NOT NULL,
-    nama VARCHAR(100),
-    nomor_id VARCHAR(30),
-    email VARCHAR(100),
-    kategori VARCHAR(20) NOT NULL,
-    perangkat VARCHAR(30),
-    pesan TEXT NOT NULL,
-    status VARCHAR(10) NOT NULL DEFAULT 'baru',
-    tanggapan TEXT,
-    dibuat TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
 CREATE TABLE admin (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(40) UNIQUE,
@@ -69,10 +54,27 @@ CREATE TABLE kelas_mhs (
     FOREIGN KEY (kelas_id) REFERENCES kelas(id) ON DELETE CASCADE
 );
 
+CREATE TABLE laporan (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    pelapor_role VARCHAR(10) NOT NULL,
+    pelapor_id INT NOT NULL,
+    nama VARCHAR(100),
+    nomor_id VARCHAR(30),
+    email VARCHAR(100),
+    kategori VARCHAR(20) NOT NULL,
+    perangkat VARCHAR(30),
+    pesan TEXT NOT NULL,
+    status VARCHAR(10) NOT NULL DEFAULT 'baru',
+    tanggapan TEXT,
+    dibuat TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    dibaca TINYINT(4) NOT NULL DEFAULT 0
+);
+
 INSERT INTO fakultas (nama) VALUES ('Fakultas Teknologi Industri'), ('Fakultas Bisnis dan Ekonomika');
 INSERT INTO prodi (fakultas_id, nama) VALUES (1, 'Informatika'), (1, 'Teknik Industri'), (2, 'Manajemen');
 -- login awal: admin / password  (segera ganti!)
 INSERT INTO admin (username, nama, email, password) VALUES ('admin', 'Admin LMS', 'admin@lms.local', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi');
+
 
 -- ===== DB DOSEN =====
 USE lms_dosen;
@@ -129,6 +131,18 @@ CREATE TABLE nilai (
     FOREIGN KEY (tugas_id) REFERENCES tugas(id) ON DELETE CASCADE
 );
 
+-- Tabel Chat di DB Dosen (Untuk Jaga-jaga)
+CREATE TABLE messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sender_key VARCHAR(30) NOT NULL,
+    receiver_key VARCHAR(30) NOT NULL,
+    message TEXT NOT NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_pair (sender_key, receiver_key, created_at)
+);
+
+
 -- ===== DB MAHASISWA =====
 USE lms_mahasiswa;
 
@@ -156,7 +170,7 @@ CREATE TABLE pengumpulan (
     UNIQUE (tugas_id, mhs_id)
 );
 
-CREATE TABLE IF NOT EXISTS lms_mahasiswa.materi_selesai (
+CREATE TABLE IF NOT EXISTS materi_selesai (
     id INT AUTO_INCREMENT PRIMARY KEY,
     materi_id INT NOT NULL,
     mhs_id INT NOT NULL,
@@ -164,4 +178,14 @@ CREATE TABLE IF NOT EXISTS lms_mahasiswa.materi_selesai (
     UNIQUE KEY uq_materi_mhs (materi_id, mhs_id)
 );
 
-    
+-- Tabel Chat Utama
+CREATE TABLE IF NOT EXISTS messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sender_key VARCHAR(30) NOT NULL,
+    receiver_key VARCHAR(30) NOT NULL,
+    message TEXT NOT NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_pair (sender_key, receiver_key, created_at),
+    KEY idx_unread (receiver_key, is_read, sender_key)
+);

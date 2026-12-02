@@ -1,29 +1,41 @@
 <?php
-/**
- * cek.php - halaman diagnosa. Buka http://localhost/lms/cek.php lalu HAPUS file ini setelah selesai.
- */
 require 'config.php';
 header('Content-Type: text/plain; charset=utf-8');
 
 echo "BASE terdeteksi : " . BASE . "\n";
-foreach (['style.css', 'app.js'] as $f) {
-    echo "assets/$f : " . (is_file(__DIR__ . '/assets/' . $f) ? 'ADA (' . filesize(__DIR__ . '/assets/' . $f) . ' byte)' : 'TIDAK ADA') . "\n";
+
+$daftar_asset = ['style.css', 'app.js'];
+
+foreach ($daftar_asset as $file) {
+    $path = __DIR__ . '/assets/' . $file;
+    
+    if (is_file($path)) {
+        $ukuran = filesize($path);
+        echo "assets/$file : ADA (" . $ukuran . " byte)\n";
+    } else {
+        echo "assets/$file : TIDAK ADA\n";
+    }
 }
+
 echo "Alamat CSS      : " . asset('style.css') . "  <- buka alamat ini di browser, harus tampil kode CSS\n\n";
 
-$tabel = [
+$daftar_tabel = [
     'lms_admin'     => ['admin', 'fakultas', 'prodi', 'kelas', 'kelas_mhs'],
     'lms_dosen'     => ['dosen', 'materi', 'tugas', 'perpanjangan', 'nilai'],
     'lms_mahasiswa' => ['mahasiswa', 'pengumpulan']
 ];
 
-foreach ($tabel as $dbName => $list) {
-    foreach ($list as $t) {
+$conn = db();
+
+foreach ($daftar_tabel as $nama_db => $daftar) {
+    foreach ($daftar as $nama_tabel) {
         try {
-            db()->query("SELECT 1 FROM $dbName.$t LIMIT 1");
-            echo "OK      $dbName.$t\n";
+            // Menggunakan mysqli_query murni
+            $query = "SELECT 1 FROM $nama_db.$nama_tabel LIMIT 1";
+            mysqli_query($conn, $query);
+            echo "OK      $nama_db.$nama_tabel\n";
         } catch (Exception $ex) {
-            echo "HILANG  $dbName.$t\n";
+            echo "HILANG  $nama_db.$nama_tabel\n";
         }
     }
 }

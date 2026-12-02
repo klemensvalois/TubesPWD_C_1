@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 require 'includes/layout.php';
+
 if (empty($_SESSION['u'])) {
     go('index.xhtml');
 }
@@ -16,9 +17,11 @@ $email = '';
 $telp  = '';
 $fak   = 0;
 $prodi = 0;
+$conn  = db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     chk();
+
     $nama  = trim($_POST['nama'] ?? '');
     $npm   = trim($_POST['npm'] ?? '');
     $email = trim($_POST['email'] ?? '');
@@ -27,22 +30,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $prodi = (int) ($_POST['prodi'] ?? 0);
     $pw    = $_POST['pw'] ?? '';
 
-    if ($nama === '' || $npm === '' || $email === '' || $pw === '') {
+    $adaYangKosong = ($nama === '' || $npm === '' || $email === '' || $pw === '');
+    $npmValid      = preg_match('/^\d{6,12}$/', $npm);
+    $emailValid    = filter_var($email, FILTER_VALIDATE_EMAIL);
+    $pwCukup       = strlen($pw) >= 8;
+    $fakProdiValid = ($fak > 0 && $prodi > 0);
+
+    if ($adaYangKosong) {
         $error = 'Nama, NPM, email, dan password wajib diisi.';
-    } elseif (!preg_match('/^\d{6,12}$/', $npm)) {
+    } elseif (!$npmValid) {
         $error = 'NPM harus berupa angka 6 sampai 12 digit.';
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    } elseif (!$emailValid) {
         $error = 'Format email tidak valid.';
-    } elseif (strlen($pw) < 8) {
+    } elseif (!$pwCukup) {
         $error = 'Password minimal 8 karakter.';
-    } elseif ($fak <= 0 || $prodi <= 0) {
+    } elseif (!$fakProdiValid) {
         $error = 'Silakan pilih fakultas dan program studi.';
     } else {
-        // Cek apakah prodi sesuai dengan fakultas yang dipilih
-        $cekProdi = q("SELECT id FROM lms_admin.prodi WHERE id = ? AND fakultas_id = ?", [$prodi, $fak])->fetch();
-        // Cek duplikat NPM dan email secara terpisah
-        $cekNpm   = q("SELECT id FROM lms_mahasiswa.mahasiswa WHERE npm = ?", [$npm])->fetch();
-        $cekEmail = q("SELECT id FROM lms_mahasiswa.mahasiswa WHERE email = ?", [$email])->fetch();
+        $stmt_prodi = mysqli_prepare($conn, "SELECT id FROM lms_admin.prodi WHERE id = ? AND fakultas_id = ?");
+        mysqli_stmt_bind_param($stmt_prodi, 'ii', $prodi, $fak);
+        mysqli_stmt_execute($stmt_prodi);
+        $res_prodi = mysqli_stmt_get_result($stmt_prodi);
+        $cekProdi = mysqli_fetch_assoc($res_prodi);
+        mysqli_stmt_close($stmt_prodi);
+
+        $stmt_npm = mysqli_prepare($conn, "SELECT id FROM lms_mahasiswa.mahasiswa WHERE npm = ?");
+        mysqli_stmt_bind_param($stmt_npm, 's', $npm);
+        mysqli_stmt_execute($stmt_npm);
+        $res_npm = mysqli_stmt_get_result($stmt_npm);
+        $cekNpm = mysqli_fetch_assoc($res_npm);
+        mysqli_stmt_close($stmt_npm);
+
+        $stmt_email = mysqli_prepare($conn, "SELECT id FROM lms_mahasiswa.mahasiswa WHERE email = ?");
+        mysqli_stmt_bind_param($stmt_email, 's', $email);
+        mysqli_stmt_execute($stmt_email);
+        $res_email = mysqli_stmt_get_result($stmt_email);
+        $cekEmail = mysqli_fetch_assoc($res_email);
+        mysqli_stmt_close($stmt_email);
 
         if (!$cekProdi) {
             $error = 'Program studi tidak sesuai dengan fakultas yang dipilih.';
@@ -52,27 +76,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Email sudah terdaftar.';
         } else {
             try {
-                q(
-                    "INSERT INTO lms_mahasiswa.mahasiswa (npm, nama, email, telp, fakultas_id, prodi_id, password)
-                     VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    [$npm, $nama, $email, $telp, $fak, $prodi, password_hash($pw, PASSWORD_BCRYPT)]
-                );
+                $hash = password_hash($pw, PASSWORD_BCRYPT);
+                
+                $stmt_insert = mysqli_prepare($conn, "INSERT INTO lms_mahasiswa.mahasiswa (npm, nama, email, telp, fakultas_id, prodi_id, password) VALUES (?, ?, ?, ?, ?, ?, ?)");
+                mysqli_stmt_bind_param($stmt_insert, 'ssssiis', $npm, $nama, $email, $telp, $fak, $prodi, $hash);
+                mysqli_stmt_execute($stmt_insert);
+                mysqli_stmt_close($stmt_insert);
+
                 go('index.xhtml?msg=' . urlencode('Registrasi berhasil, silakan login.'));
-                go('index.php');
-            } catch (PDOException $ex) {
+            } catch (Exception $ex) {
                 $error = 'Terjadi kesalahan saat menyimpan data. Silakan coba lagi.';
             }
         }
     }
 }
 
-$fakultas = q("SELECT * FROM lms_admin.fakultas")->fetchAll();
-$prodiList = q("SELECT * FROM lms_admin.prodi")->fetchAll();
+$fakultas = [];
+$res_fak = mysqli_query($conn, "SELECT * FROM lms_admin.fakultas");
+while ($row = mysqli_fetch_assoc($res_fak)) {
+    $fakultas[] = $row;
+}
+
+$prodiList = [];
+$res_prodi_all = mysqli_query($conn, "SELECT * FROM lms_admin.prodi");
+while ($row = mysqli_fetch_assoc($res_prodi_all)) {
+    $prodiList[] = $row;
+}
 
 auth_top('Registrasi');
 ?>
+
 <form method="post" action="register.php" id="form-register">
     <h1>Registrasi Mahasiswa</h1>
+    
     <?php
     if ($error !== '') {
         echo '<div class="flash bad">' . e($error) . '</div>';
@@ -113,7 +149,14 @@ auth_top('Registrasi');
             <label for="reg_fak">Fakultas
                 <select id="reg_fak" name="fak">
                     <?php foreach ($fakultas as $f) { ?>
-                        <option value="<?php echo $f['id']; ?>"<?php if ($fak == $f['id']) { echo ' selected="selected"'; } ?>>
+                        <?php
+                        if ($fak == $f['id']) {
+                            $pilihFak = ' selected="selected"';
+                        } else {
+                            $pilihFak = '';
+                        }
+                        ?>
+                        <option value="<?php echo $f['id']; ?>"<?php echo $pilihFak; ?>>
                             <?php echo e($f['nama']); ?>
                         </option>
                     <?php } ?>
@@ -125,7 +168,14 @@ auth_top('Registrasi');
             <label for="reg_prodi">Program studi
                 <select id="reg_prodi" name="prodi">
                     <?php foreach ($prodiList as $p) { ?>
-                        <option value="<?php echo $p['id']; ?>" data-fak="<?php echo $p['fakultas_id']; ?>"<?php if ($prodi == $p['id']) { echo ' selected="selected"'; } ?>>
+                        <?php
+                        if ($prodi == $p['id']) {
+                            $pilihProdi = ' selected="selected"';
+                        } else {
+                            $pilihProdi = '';
+                        }
+                        ?>
+                        <option value="<?php echo $p['id']; ?>" data-fak="<?php echo $p['fakultas_id']; ?>"<?php echo $pilihProdi; ?>>
                             <?php echo e($p['nama']); ?>
                         </option>
                     <?php } ?>
@@ -146,6 +196,7 @@ auth_top('Registrasi');
 
     <p><a href="index.xhtml">Kembali ke login</a></p>
 </form>
+
 <?php
 bottom();
 ?>

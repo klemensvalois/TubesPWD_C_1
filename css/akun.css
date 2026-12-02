@@ -1,0 +1,225 @@
+.ak-wrap {
+    width: 100%;
+    max-width: none;
+    color: #18202c;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.ak-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #dfe3ea;
+}
+
+.ak-top h1 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #111827;
+}
+
+.ak-panel {
+    background: #ffffff;
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 18px;
+}
+
+.ak-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.ak-btn {
+    display: inline-block;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 6px;
+    text-decoration: none;
+    border: 1px solid #cbd3df;
+    background: #ffffff;
+    color: #1b365d;
+    transition: background 0.15s;
+    cursor: pointer;
+}
+
+.ak-btn:hover {
+    background: #f3f5f8;
+    border-color: #aeb9c9;
+}
+
+.ak-btn-primary {
+    background: #1b365d;
+    border-color: #1b365d;
+    color: #ffffff;
+}
+
+.ak-btn-primary:hover {
+    background: #142947;
+    border-color: #142947;
+}
+
+.ak-btn-xs {
+    display: inline-block;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 4px;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+}
+
+.ak-btn-edit {
+    background: #fef3c7;
+    color: #b45309;
+    border-color: #fcd34d;
+}
+
+.ak-btn-edit:hover {
+    background: #fde68a;
+}
+
+.ak-btn-hapus {
+    background: #fee2e2;
+    color: #b91c1c;
+    border-color: #fca5a5;
+}
+
+.ak-btn-hapus:hover {
+    background: #fecaca;
+}
+
+.ak-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.ak-table th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7280;
+    padding: 12px;
+    border-bottom: 2px solid #e5e9f0;
+    background: #f8fafc;
+}
+
+.ak-table td {
+    padding: 12px;
+    border-bottom: 1px solid #f0f2f6;
+    vertical-align: middle;
+    color: #374151;
+}
+
+.ak-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.ak-table tr:hover {
+    background: #fcfcfd;
+}
+
+.ak-av {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: #e2e8f0;
+    color: #475569;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 700;
+    margin-right: 8px;
+}
+
+.ak-field {
+    margin-bottom: 14px;
+}
+
+.ak-field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 6px;
+}
+
+.ak-field input[type="text"],
+.ak-field input[type="email"],
+.ak-field input[type="password"],
+.ak-field select {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid #cbd3df;
+    border-radius: 6px;
+    font-size: 13px;
+    box-sizing: border-box;
+    background: #fff;
+}
+
+.ak-field input:focus,
+.ak-field select:focus {
+    outline: none;
+    border-color: #1b365d;
+}
+
+.ak-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.ak-detail {
+    background: #fff;
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+    padding: 20px;
+    margin-top: 20px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.ak-detail b {
+    color: #111827;
+    font-size: 16px;
+}
+
+.ak-detail .ak-big {
+    font-size: 36px;
+    margin: 10px 0;
+}
+
+.ak-detail dl {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    gap: 8px;
+    font-size: 13px;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.ak-detail dt {
+    font-weight: 600;
+    color: #6b7280;
+}
+
+.ak-detail dd {
+    margin: 0;
+    color: #374151;
+}
