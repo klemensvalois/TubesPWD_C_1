@@ -112,7 +112,7 @@ function menu($role)
     
     $menu = [
         'dashboard.php' => ['Home', '&#8962;'],
-        $halamanDashboard  => ['Dashboard', '&#9635;'],
+        $halamanDashboard  => ['Dashboard', '&#128218;'],
         'profile.php'   => ['Profile', '&#9786;'],
     ];
 
@@ -144,7 +144,6 @@ function top($title, $active, $showTitle = true, $extraCss = [])
         $sub = ucfirst($user['role']);
     }
 
-    // --- TAMBAHAN: Cek apakah file fisik foto di topbar ada ---
     $fotoFisikTop = __DIR__ . '/uploads/profil/' . ($user['foto'] ?? '');
     if (!empty($user['foto']) && is_file($fotoFisikTop)) {
         $fotoTop = BASE . '/uploads/profil/' . e($user['foto']);
