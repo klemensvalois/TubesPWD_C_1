@@ -718,5 +718,7 @@ hubungkanFakultasProdi("kls_fak", "kls_prodi");
             el = el.parentNode;
         }
     });
+
+    
 })();
 
