@@ -144,7 +144,7 @@ function top($title, $active, $showTitle = true, $extraCss = [])
         $sub = ucfirst($user['role']);
     }
 
-    $fotoFisikTop = __DIR__ . '/uploads/profil/' . ($user['foto'] ?? '');
+    $fotoFisikTop = dirname(__DIR__) . '/uploads/profil/' . ($user['foto'] ?? '');
     if (!empty($user['foto']) && is_file($fotoFisikTop)) {
         $fotoTop = BASE . '/uploads/profil/' . e($user['foto']);
     } else {

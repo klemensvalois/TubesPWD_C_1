@@ -44,6 +44,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mysqli_stmt_execute($stmt_add);
             mysqli_stmt_close($stmt_add);
 
+        } elseif ($aksi === 'upd') {
+            $id    = (int) ($post['i'] ?? 0);
+            $kode  = trim($post['kode'] ?? '');
+            $nama  = trim($post['nama'] ?? '');
+            $fakId = (int) ($post['fakultas_id'] ?? 0);
+            $prdId = (int) ($post['prodi_id'] ?? 0);
+            $dsnId = (int) ($post['dosen'] ?? 0);
+            $ta    = trim($post['ta'] ?? '');
+
+            if ($id <= 0 || $kode === '' || $nama === '') {
+                throw new Exception('Data edit tidak lengkap.');
+            }
+
+            $stmt_upd = mysqli_prepare($conn, "UPDATE lms_admin.kelas SET kode = ?, nama = ?, dosen_id = ?, fakultas_id = ?, prodi_id = ?, tahun_ajaran = ? WHERE id = ?");
+            mysqli_stmt_bind_param($stmt_upd, 'ssiiisi', $kode, $nama, $dsnId, $fakId, $prdId, $ta, $id);
+            mysqli_stmt_execute($stmt_upd);
+            mysqli_stmt_close($stmt_upd);
+
         } elseif ($aksi === 'addfak') {
             $namaFak = trim($post['nama'] ?? '');
 
@@ -145,7 +163,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $jmlKls = (int) $row_kls['total'];
 
             if ($jmlMhs > 0 || $jmlDsn > 0 || $jmlKls > 0) {
-                throw new Exception('Prodi tidak bisa dihapus karena masih dipakai oleh mahasiswa, dosen, atau kelas.');
+                throw new Exception('Prodi tidak bisa dihapus karena masih dipakai.');
             }
 
             $stmt_del = mysqli_prepare($conn, "DELETE FROM lms_admin.prodi WHERE id = ?");
@@ -233,6 +251,17 @@ $daftar_prodi = [];
 $res_prodi = mysqli_query($conn, "SELECT p.*, f.nama AS nama_fak FROM lms_admin.prodi p LEFT JOIN lms_admin.fakultas f ON f.id = p.fakultas_id ORDER BY p.id ASC");
 while ($row = mysqli_fetch_assoc($res_prodi)) {
     $daftar_prodi[] = $row;
+}
+
+$id_edit = isset($_GET['edit_kelas']) ? (int) $_GET['edit_kelas'] : 0;
+$edit_kelas = null;
+if ($id_edit > 0) {
+    $stmt_edit = mysqli_prepare($conn, "SELECT * FROM lms_admin.kelas WHERE id = ?");
+    mysqli_stmt_bind_param($stmt_edit, 'i', $id_edit);
+    mysqli_stmt_execute($stmt_edit);
+    $res_edit = mysqli_stmt_get_result($stmt_edit);
+    $edit_kelas = mysqli_fetch_assoc($res_edit);
+    mysqli_stmt_close($stmt_edit);
 }
 ?>
 
@@ -355,18 +384,21 @@ while ($row = mysqli_fetch_assoc($res_prodi)) {
     </div>
 
     <div class="akd-panel">
-        <h2>Buat kelas</h2>
+        <h2><?php echo $edit_kelas ? 'Edit Kelas' : 'Buat kelas'; ?></h2>
         <form method="post" action="kelas.php">
             <?php echo csrf(); ?>
-            <input type="hidden" name="a" value="add" />
+            <input type="hidden" name="a" value="<?php echo $edit_kelas ? 'upd' : 'add'; ?>" />
+            <?php if ($edit_kelas) { ?>
+                <input type="hidden" name="i" value="<?php echo (int) $edit_kelas['id']; ?>" />
+            <?php } ?>
             <div class="akd-form-row">
                 <div class="akd-field">
                     <label>Kode</label>
-                    <input type="text" name="kode" required="required" />
+                    <input type="text" name="kode" value="<?php echo $edit_kelas ? e($edit_kelas['kode']) : ''; ?>" required="required" />
                 </div>
                 <div class="akd-field">
                     <label>Nama mata kuliah</label>
-                    <input type="text" name="nama" required="required" />
+                    <input type="text" name="nama" value="<?php echo $edit_kelas ? e($edit_kelas['nama']) : ''; ?>" required="required" />
                 </div>
             </div>
             <div class="akd-form-row">
@@ -375,7 +407,7 @@ while ($row = mysqli_fetch_assoc($res_prodi)) {
                     <select id="kls_fak" name="fakultas_id">
                         <option value="0">-- Pilih Fakultas --</option>
                         <?php foreach ($daftar_fak as $f) { ?>
-                            <option value="<?php echo (int) $f['id']; ?>"><?php echo e($f['nama']); ?></option>
+                            <option value="<?php echo (int) $f['id']; ?>" <?php echo ($edit_kelas && $edit_kelas['fakultas_id'] == $f['id']) ? 'selected' : ''; ?>><?php echo e($f['nama']); ?></option>
                         <?php } ?>
                     </select>
                 </div>
@@ -384,7 +416,7 @@ while ($row = mysqli_fetch_assoc($res_prodi)) {
                     <select id="kls_prodi" name="prodi_id">
                         <option value="0">-- Pilih Prodi --</option>
                         <?php foreach ($daftar_prodi as $p) { ?>
-                            <option value="<?php echo (int) $p['id']; ?>" data-fak="<?php echo (int) $p['fakultas_id']; ?>"><?php echo e($p['nama']); ?></option>
+                            <option value="<?php echo (int) $p['id']; ?>" data-fak="<?php echo (int) $p['fakultas_id']; ?>" <?php echo ($edit_kelas && $edit_kelas['prodi_id'] == $p['id']) ? 'selected' : ''; ?>><?php echo e($p['nama']); ?></option>
                         <?php } ?>
                     </select>
                 </div>
@@ -394,16 +426,19 @@ while ($row = mysqli_fetch_assoc($res_prodi)) {
                     <label>Dosen</label>
                     <select name="dosen">
                         <?php foreach ($daftar_dosen as $d) { ?>
-                            <option value="<?php echo (int) $d['id']; ?>"><?php echo e($d['nama']); ?></option>
+                            <option value="<?php echo (int) $d['id']; ?>" <?php echo ($edit_kelas && $edit_kelas['dosen_id'] == $d['id']) ? 'selected' : ''; ?>><?php echo e($d['nama']); ?></option>
                         <?php } ?>
                     </select>
                 </div>
                 <div class="akd-field">
                     <label>Tahun ajaran</label>
-                    <input type="text" name="ta" value="Gasal TA 2026-2027" />
+                    <input type="text" name="ta" value="<?php echo $edit_kelas ? e($edit_kelas['tahun_ajaran']) : 'Gasal TA 2026-2027'; ?>" />
                 </div>
             </div>
-            <button type="submit" class="akd-btn akd-btn-primary" style="background:#e69116; border-color:#e69116; color:#fff;">Buat</button>
+            <button type="submit" class="akd-btn akd-btn-primary" style="background:#e69116; border-color:#e69116; color:#fff;"><?php echo $edit_kelas ? 'Simpan Perubahan' : 'Buat'; ?></button>
+            <?php if ($edit_kelas) { ?>
+                <a href="kelas.php" class="akd-btn" style="background:#f3f5f8; color:#1b365d; text-decoration:none; margin-left:8px;">Batal</a>
+            <?php } ?>
         </form>
     </div>
 
@@ -433,12 +468,15 @@ while ($row = mysqli_fetch_assoc($res_prodi)) {
                     <h3 class="akd-card-title"><?php echo e($k['kode'] . ' - ' . $k['nama']); ?></h3>
                     <p class="akd-card-sub"><?php echo e($k['tahun_ajaran']); ?> &middot; Dosen: <?php echo e($k['dosen'] ?? '-'); ?></p>
                     <p class="akd-card-sub"><?php echo e($k['nama_fak'] ?? '-'); ?> &middot; <?php echo e($k['nama_prodi'] ?? '-'); ?></p>
-                    <form method="post" action="kelas.php" style="display:inline; margin-top:10px; display:block;">
-                        <?php echo csrf(); ?>
-                        <input type="hidden" name="a" value="del" />
-                        <input type="hidden" name="i" value="<?php echo (int) $k['id']; ?>" />
-                        <button class="akd-btn akd-btn-sm akd-btn-danger" type="submit" onclick="return confirm('Hapus kelas ini?')">Hapus kelas</button>
-                    </form>
+                    <div style="margin-top:10px; display:flex; gap:8px;">
+                        <form method="post" action="kelas.php" style="display:inline;">
+                            <?php echo csrf(); ?>
+                            <input type="hidden" name="a" value="del" />
+                            <input type="hidden" name="i" value="<?php echo (int) $k['id']; ?>" />
+                            <button class="akd-btn akd-btn-sm akd-btn-danger" type="submit" onclick="return confirm('Hapus kelas ini?')">Hapus kelas</button>
+                        </form>
+                        <a href="kelas.php?edit_kelas=<?php echo (int) $k['id']; ?>" class="akd-btn akd-btn-sm" style="background:#e69116; border-color:#e69116; color:#fff; text-decoration:none;">Edit kelas</a>
+                    </div>
                 </div>
             </div>
             

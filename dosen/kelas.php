@@ -35,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kelas) {
     $week    = max(1, (int) ($_POST['week'] ?? 1));
     $jml_now = max(1, (int) ($kelas['jml_week'] ?? 1));
     $dir     = dirname(__DIR__) . '/uploads/materi';
+    $dir_tgs = dirname(__DIR__) . '/uploads/tugas';
 
     $boleh = [
         'pdf', 'doc', 'docx', 'odt', 'rtf', 'txt', 'md',
@@ -102,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kelas) {
                 }
                 $ext = strtolower(pathinfo($_FILES['berkas']['name'], PATHINFO_EXTENSION));
                 if ($ext === '' || !in_array($ext, $boleh, true)) {
-                    flash('Format file .' . $ext . ' tidak diizinkan demi keamanan. Kompres file kode web (.php/.html/.js) ke .zip.');
+                    flash('Format file .' . $ext . ' tidak diizinkan.');
                     go('dosen/kelas.php?id=' . $id_kelas);
                 }
             }
@@ -142,7 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kelas) {
 
             if ($ada_file) {
                 if ($err_file !== UPLOAD_ERR_OK) {
-                    flash('Gagal mengunggah file baru. Pastikan ukuran tidak melebihi batas upload server.');
+                    flash('Gagal mengunggah file baru.');
                     go('dosen/kelas.php?id=' . $id_kelas);
                 }
                 if ((int) $_FILES['berkas']['size'] > 20 * 1024 * 1024) {
@@ -151,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kelas) {
                 }
                 $ext = strtolower(pathinfo($_FILES['berkas']['name'], PATHINFO_EXTENSION));
                 if ($ext === '' || !in_array($ext, $boleh, true)) {
-                    flash('Format file .' . $ext . ' tidak diizinkan demi keamanan. Kompres file kode web (.php/.html/.js) ke .zip.');
+                    flash('Format file tidak diizinkan.');
                     go('dosen/kelas.php?id=' . $id_kelas);
                 }
             }
@@ -214,11 +215,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kelas) {
         if ($judul === '' || !$ts_dl) {
             flash('Judul dan deadline wajib diisi.');
         } else {
+            $ext      = '';
+            $err_file = isset($_FILES['berkas_tugas']['error']) ? (int) $_FILES['berkas_tugas']['error'] : UPLOAD_ERR_NO_FILE;
+            $ada_file = ($err_file !== UPLOAD_ERR_NO_FILE && !empty($_FILES['berkas_tugas']['name']));
+
+            if ($ada_file) {
+                if ($err_file !== UPLOAD_ERR_OK) {
+                    flash('Gagal mengunggah file tugas.');
+                    go('dosen/kelas.php?id=' . $id_kelas);
+                }
+                if ((int) $_FILES['berkas_tugas']['size'] > 20 * 1024 * 1024) {
+                    flash('Ukuran file maksimal 20 MB.');
+                    go('dosen/kelas.php?id=' . $id_kelas);
+                }
+                $ext = strtolower(pathinfo($_FILES['berkas_tugas']['name'], PATHINFO_EXTENSION));
+                if ($ext === '' || !in_array($ext, $boleh, true)) {
+                    flash('Format file tugas tidak diizinkan.');
+                    go('dosen/kelas.php?id=' . $id_kelas);
+                }
+            }
+
             $dl = date('Y-m-d H:i:s', $ts_dl);
-            $stmt_ins = mysqli_prepare($conn, "INSERT INTO lms_dosen.tugas(kelas_id, dosen_id, week, judul, deskripsi, deadline) VALUES(?, ?, ?, ?, ?, ?)");
-            mysqli_stmt_bind_param($stmt_ins, 'iiisss', $id_kelas, $id_dosen, $week, $judul, $desc, $dl);
+            $stmt_ins = mysqli_prepare($conn, "INSERT INTO lms_dosen.tugas(kelas_id, dosen_id, week, judul, deskripsi, deadline, file_tugas) VALUES(?, ?, ?, ?, ?, ?, ?)");
+            $nama_file = '';
+            if ($ada_file) {
+                $nama_file = 't_' . time() . '_' . rand(100,999) . '.' . $ext;
+            }
+            mysqli_stmt_bind_param($stmt_ins, 'iiissss', $id_kelas, $id_dosen, $week, $judul, $desc, $dl, $nama_file);
             mysqli_stmt_execute($stmt_ins);
             mysqli_stmt_close($stmt_ins);
+
+            if ($ada_file && $nama_file !== '') {
+                if (!is_dir($dir_tgs)) {
+                    mkdir($dir_tgs, 0777, true);
+                }
+                move_uploaded_file($_FILES['berkas_tugas']['tmp_name'], $dir_tgs . '/' . $nama_file);
+            }
             flash('Tugas ditambahkan ke Week ' . $week . '.');
         }
     } elseif ($aksi === 'updtugas') {
@@ -230,16 +262,77 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kelas) {
         if ($judul === '' || !$ts_dl) {
             flash('Judul dan deadline wajib diisi.');
         } else {
+            $stmt_cek = mysqli_prepare($conn, "SELECT file_tugas FROM lms_dosen.tugas WHERE id = ? AND dosen_id = ?");
+            mysqli_stmt_bind_param($stmt_cek, 'ii', $id_t, $id_dosen);
+            mysqli_stmt_execute($stmt_cek);
+            $res_cek = mysqli_stmt_get_result($stmt_cek);
+            $row_cek = mysqli_fetch_assoc($res_cek);
+            mysqli_stmt_close($stmt_cek);
+
+            $file_lama = $row_cek['file_tugas'] ?? '';
+
+            $ext      = '';
+            $err_file = isset($_FILES['berkas_tugas']['error']) ? (int) $_FILES['berkas_tugas']['error'] : UPLOAD_ERR_NO_FILE;
+            $ada_file = ($err_file !== UPLOAD_ERR_NO_FILE && !empty($_FILES['berkas_tugas']['name']));
+
+            if ($ada_file) {
+                if ($err_file !== UPLOAD_ERR_OK) {
+                    flash('Gagal mengunggah file baru.');
+                    go('dosen/kelas.php?id=' . $id_kelas . '&buka_t=' . $id_t);
+                }
+                if ((int) $_FILES['berkas_tugas']['size'] > 20 * 1024 * 1024) {
+                    flash('Ukuran file maksimal 20 MB.');
+                    go('dosen/kelas.php?id=' . $id_kelas . '&buka_t=' . $id_t);
+                }
+                $ext = strtolower(pathinfo($_FILES['berkas_tugas']['name'], PATHINFO_EXTENSION));
+                if ($ext === '' || !in_array($ext, $boleh, true)) {
+                    flash('Format file tidak diizinkan.');
+                    go('dosen/kelas.php?id=' . $id_kelas . '&buka_t=' . $id_t);
+                }
+            }
+
             $dl = date('Y-m-d H:i:s', $ts_dl);
-            $stmt_upd = mysqli_prepare($conn, "UPDATE lms_dosen.tugas SET judul = ?, deskripsi = ?, deadline = ? WHERE id = ? AND kelas_id = ? AND dosen_id = ?");
-            mysqli_stmt_bind_param($stmt_upd, 'sssiii', $judul, $desc, $dl, $id_t, $id_kelas, $id_dosen);
-            mysqli_stmt_execute($stmt_upd);
-            mysqli_stmt_close($stmt_upd);
+            
+            if ($ada_file) {
+                $nama_file = 't_' . time() . '_' . rand(100,999) . '.' . $ext;
+                $stmt_upd = mysqli_prepare($conn, "UPDATE lms_dosen.tugas SET judul = ?, deskripsi = ?, deadline = ?, file_tugas = ? WHERE id = ? AND kelas_id = ? AND dosen_id = ?");
+                mysqli_stmt_bind_param($stmt_upd, 'ssssiii', $judul, $desc, $dl, $nama_file, $id_t, $id_kelas, $id_dosen);
+                mysqli_stmt_execute($stmt_upd);
+                mysqli_stmt_close($stmt_upd);
+
+                if (!is_dir($dir_tgs)) {
+                    mkdir($dir_tgs, 0777, true);
+                }
+                move_uploaded_file($_FILES['berkas_tugas']['tmp_name'], $dir_tgs . '/' . $nama_file);
+
+                if (!empty($file_lama) && is_file($dir_tgs . '/' . $file_lama)) {
+                    unlink($dir_tgs . '/' . $file_lama);
+                }
+            } else {
+                $stmt_upd = mysqli_prepare($conn, "UPDATE lms_dosen.tugas SET judul = ?, deskripsi = ?, deadline = ? WHERE id = ? AND kelas_id = ? AND dosen_id = ?");
+                mysqli_stmt_bind_param($stmt_upd, 'sssiii', $judul, $desc, $dl, $id_t, $id_kelas, $id_dosen);
+                mysqli_stmt_execute($stmt_upd);
+                mysqli_stmt_close($stmt_upd);
+            }
+
             flash('Tugas diperbarui.');
             go('dosen/kelas.php?id=' . $id_kelas . '&buka_t=' . $id_t);
         }
     } elseif ($aksi === 'deltugas') {
         $id_t = (int) ($_POST['i'] ?? 0);
+
+        $stmt_cek = mysqli_prepare($conn, "SELECT file_tugas FROM lms_dosen.tugas WHERE id = ? AND dosen_id = ?");
+        mysqli_stmt_bind_param($stmt_cek, 'ii', $id_t, $id_dosen);
+        mysqli_stmt_execute($stmt_cek);
+        $res_cek = mysqli_stmt_get_result($stmt_cek);
+        $row_cek = mysqli_fetch_assoc($res_cek);
+        mysqli_stmt_close($stmt_cek);
+
+        $file_lama = $row_cek['file_tugas'] ?? '';
+        if (!empty($file_lama) && is_file($dir_tgs . '/' . $file_lama)) {
+            unlink($dir_tgs . '/' . $file_lama);
+        }
+
         $stmt = mysqli_prepare($conn, "DELETE FROM lms_dosen.tugas WHERE id = ? AND dosen_id = ?");
         mysqli_stmt_bind_param($stmt, 'ii', $id_t, $id_dosen);
         mysqli_stmt_execute($stmt);
@@ -308,7 +401,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kelas) {
     go('dosen/kelas.php?id=' . $id_kelas);
 }
 
-// Memanggil file CSS kelas.css (bukan dosen-dashboard.css)
 top('Kelas', 'dosen/kelas.php', false, ['kelas.css']);
 
 if (!$kelas) {
@@ -500,6 +592,7 @@ if ($buka_t > 0) {
     <?php } elseif ($t_aktif) {
         $tid        = (int) $t_aktif['id'];
         $daftar_ext = $ext_by_tugas[$tid] ?? [];
+        $f_tgs      = $t_aktif['file_tugas'] ?? '';
     ?>
         <div class="kls-panel">
             <div class="kls-panel-head">
@@ -520,6 +613,15 @@ if ($buka_t > 0) {
                         <?php echo nl2br(e($t_aktif['deskripsi'])); ?>
                     </div>
                 <?php } ?>
+
+                <p style="margin-top:20px; font-size:14px;">
+                    <b>Lampiran :</b>
+                    <?php if ($f_tgs !== '' && is_file(dirname(__DIR__) . '/uploads/tugas/' . $f_tgs)) { ?>
+                        <a href="<?php echo BASE . '/uploads/tugas/' . e($f_tgs); ?>" target="_blank" style="color:#1b365d; text-decoration:underline;"><?php echo e($f_tgs); ?></a>
+                    <?php } else { ?>
+                        <span style="color:#666;">Tidak ada lampiran file.</span>
+                    <?php } ?>
+                </p>
 
                 <?php if (count($daftar_ext) > 0) { ?>
                     <div style="margin-top:20px; background:#f8fafc; padding:15px; border-radius:8px; border:1px solid #e2e8f0;">
@@ -554,7 +656,7 @@ if ($buka_t > 0) {
             <?php if ($edit_t === $tid) { ?>
                 <div class="kls-panel-body" style="background:#f8fafc; border-top:1px solid #e2e8f0;">
                     <h3 style="margin-top:0;">Edit Tugas</h3>
-                    <form method="post" action="kelas.php?id=<?php echo $id_kelas; ?>">
+                    <form method="post" action="kelas.php?id=<?php echo $id_kelas; ?>" enctype="multipart/form-data">
                         <?php echo csrf(); ?>
                         <input type="hidden" name="a" value="updtugas" />
                         <input type="hidden" name="i" value="<?php echo $tid; ?>" />
@@ -573,6 +675,14 @@ if ($buka_t > 0) {
                         <div class="kls-field">
                             <label>Deskripsi / Instruksi</label>
                             <textarea name="desc" rows="3"><?php echo e($t_aktif['deskripsi']); ?></textarea>
+                        </div>
+
+                        <div class="kls-field">
+                            <label>Ganti Lampiran File (Opsional)</label>
+                            <input type="file" name="berkas_tugas" />
+                            <?php if ($f_tgs !== '') { ?>
+                                <small style="color:#666; display:block; margin-top:5px;">File sebelumnya: <?php echo e($f_tgs); ?></small>
+                            <?php } ?>
                         </div>
 
                         <div class="kls-form-actions">
@@ -632,7 +742,7 @@ if ($buka_t > 0) {
                     <?php if ($add_t === $w) { ?>
                         <div class="kls-form-box">
                             <h3>Tambah Tugas</h3>
-                            <form method="post" action="kelas.php?id=<?php echo $id_kelas; ?>">
+                            <form method="post" action="kelas.php?id=<?php echo $id_kelas; ?>" enctype="multipart/form-data">
                                 <?php echo csrf(); ?>
                                 <input type="hidden" name="a" value="addtugas" />
                                 <input type="hidden" name="week" value="<?php echo $w; ?>" />
@@ -651,6 +761,11 @@ if ($buka_t > 0) {
                                 <div class="kls-field">
                                     <label>Deskripsi / Instruksi</label>
                                     <textarea name="desc" rows="3" placeholder="Jelaskan instruksi..."></textarea>
+                                </div>
+
+                                <div class="kls-field">
+                                    <label>Lampiran File Tugas (Opsional)</label>
+                                    <input type="file" name="berkas_tugas" />
                                 </div>
 
                                 <div class="kls-form-actions">

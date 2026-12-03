@@ -108,7 +108,8 @@ CREATE TABLE tugas (
     dosen_id INT,
     judul VARCHAR(150),
     deskripsi TEXT,
-    deadline DATETIME
+    deadline DATETIME,
+    file_tugas VARCHAR(255) DEFAULT NULL
 );
 
 CREATE TABLE perpanjangan (
